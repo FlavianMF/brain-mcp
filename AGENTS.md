@@ -5,9 +5,9 @@ Frente: agents. Home: `~/projetos/agents/home`.
 
 ## Estado
 
-- Fase: código importado de um esboço feito no Claude mobile (zip em `docs/assets/`).
-- O código passa em `npm run type-check`. Ninguém implantou nem testou o Worker de ponta a ponta.
-- Próximo passo: siga `docs/deploy.md` e depois os testes do passo 9.
+- Fase: Worker implantado em produção (verified: 2026-12-08 via teste manual de OAuth, busca, captura e webhook).
+- Pendente: testar `append_to_note`, achar a causa de 11 erros de indexação e confirmar a busca híbrida no painel.
+- Próximo passo: feche as três pendências. O passo a passo reproduzível está em `docs/runbook-deploy.md`.
 
 ## Arquitetura
 
@@ -20,13 +20,14 @@ Frente: agents. Home: `~/projetos/agents/home`.
 
 - `src/index.ts`: entrada, OAuth e rotas. `src/tools.ts`: ferramentas MCP.
 - `src/vault.ts`: regras de caminho. `src/github.ts`: API do GitHub. `src/sync.ts`: webhook.
-- `scripts/bulk-sync.mjs`: carga inicial no R2. `docs/deploy.md`: passo a passo.
+- `scripts/bulk-sync.mjs`: carga inicial no R2. `docs/deploy.md`: desenho. `docs/runbook-deploy.md`: passo a passo.
 
 ## Regras
 
 - O vault `~/obsidian_vault` segue o `CLAUDE.md` dele. A escrita remota só anexa. Nunca apague nem sobrescreva.
 - Mantenha `EXCLUDE_PREFIXES` igual em `src/vault.ts` e `scripts/bulk-sync.mjs`.
 - Nenhum segredo entra no repo. Use `wrangler secret put` e `.dev.vars` (ignorado pelo git).
+- `wrangler.jsonc` fica fora do git (ids da conta). Copie de `wrangler.example.jsonc` num clone novo.
 - Rode `npm run cf-typegen` depois de mudar `wrangler.jsonc`.
 - `npx wrangler deploy` publica de verdade. Peça confirmação antes.
 
