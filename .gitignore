@@ -99,3 +99,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 web_modules/
 yarn-debug.log*
 yarn-error.log*
+
+# Config local do Worker (ids da conta). Copie de wrangler.example.jsonc.
+wrangler.jsonc

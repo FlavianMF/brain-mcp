@@ -20,7 +20,7 @@ GitHub (fonte da verdade)
 
 **Fora de escopo (de propósito):** criar nota nova (o schema de frontmatter exige campos que o seu pipeline `sb` já preenche; use `capture_inbox`) e rodar `atualizar_index.py` (o `index.md` continua sendo regenerado por você).
 
-> Este código foi escrito a partir da documentação e do exemplo oficial da Cloudflare, **mas não foi implantado nem testado de ponta a ponta** (sem acesso à sua conta Cloudflare). Rode `npm run type-check` e faça os testes do passo 9.
+> **Estado (2026-12-08):** o Worker foi implantado e testado de ponta a ponta. Verificados: login OAuth, `search_notes`, `capture_inbox` (commit no vault) e o webhook (`sync ok`). Pendentes: `append_to_note`, a causa de 11 erros de indexação e a confirmação da busca híbrida. Siga `docs/runbook-deploy.md`, que traz os comandos, os valores reais e as armadilhas. Os passos abaixo mostram o desenho original.
 
 ## Deploy (≈20 min)
 
