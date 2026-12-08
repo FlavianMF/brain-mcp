@@ -4,26 +4,19 @@
 
 Dar a qualquer agente acesso ao second brain como servidor MCP, sem depender do WSL local.
 
-## Hoje
+## Dentro
 
-- O vault vive em `~/obsidian_vault` (repo git, notas em Markdown).
-- O CLI `sb` busca (`sb search`, BM25 em SQLite FTS5) e enfileira candidatos.
-- Só agentes locais usam o `sb`.
+- Busca híbrida, leitura e listagem de notas.
+- Captura no inbox e anexo em nota existente, só por acréscimo, com entrada em `log.md`.
+- Leitura das regras do vault (`vault_rules`) antes de escrever.
 
-## Ferramentas MCP previstas
+## Fora (de propósito)
 
-| Ferramenta | Equivale a | Acesso |
-|---|---|---|
-| `search` | `sb search` | leitura |
-| `read_note` | Read de uma nota | leitura |
-| `list_notes` | manifests por tipo | leitura |
-| `add_candidate` | `sb candidate add` | escrita (fila) |
+- Criar nota nova. O frontmatter exige campos que o `sb` preenche. Use `capture_inbox`.
+- Apagar ou sobrescrever nota.
+- Rodar `atualizar_index.py`, `sb consolidate` ou `sb garden`. O WSL continua dono disso.
 
-## Fora do escopo
+## Privacidade
 
-- Editar notas perenes de forma remota.
-- Rodar `sb consolidate` ou `sb garden` no Cloudflare.
-
-## Decisões abertas
-
-Veja `docs/plano.md`, seção "Decisões abertas".
+O texto das notas passa por Cloudflare (R2, AI Search) e pelo cliente de IA conectado.
+Use `EXCLUDE_PREFIXES` para deixar uma pasta de fora.

@@ -1,6 +1,8 @@
-# bran-mcp
+# brain-mcp
 
 Versão remota do second brain. Um Worker no Cloudflare expõe o vault como servidor MCP.
-Qualquer agente (Claude, Codex, ChatGPT, agy) conecta por URL e usa as mesmas ferramentas.
+Claude, ChatGPT, Cursor e outros agentes conectam pela mesma URL.
 
-Veja `docs/escopo.md` para o objetivo e `docs/plano.md` para as etapas.
+- Arquitetura e regras: `AGENTS.md`.
+- Deploy: `docs/deploy.md`.
+- Escopo e decisões: `docs/escopo.md` e `docs/plano.md`.

@@ -1,0 +1,33 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "brain-mcp",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-03-27",
+	"compatibility_flags": ["nodejs_compat"],
+	"vars": {
+		// URL que os clientes MCP usam. Ajuste depois do primeiro deploy e faça deploy de novo.
+		"MCP_RESOURCE": "https://brain-mcp.<seu-subdominio>.workers.dev/mcp",
+		"VAULT_REPO": "FlavianMF/obisidian_vault",
+		"VAULT_BRANCH": "master",
+		// Logins do GitHub com permissão de usar o MCP (separados por vírgula).
+		"ALLOWED_GITHUB_USERS": "FlavianMF",
+		// Nome da instância do AI Search criada no painel.
+		"AI_SEARCH_INSTANCE": "brain-vault",
+		"TIMEZONE": "America/Sao_Paulo"
+	},
+	"kv_namespaces": [{ "binding": "OAUTH_KV", "id": "<ID-do-KV>" }],
+	"r2_buckets": [{ "binding": "VAULT_R2", "bucket_name": "brain-vault" }],
+	// Ajuste "namespace" se sua instância não estiver no namespace "default".
+	"ai_search_namespaces": [{ "binding": "AI_SEARCH", "namespace": "default" }],
+	"observability": { "enabled": true },
+	"dev": { "port": 8788 },
+	"secrets": {
+		"required": [
+			"GITHUB_CLIENT_ID",
+			"GITHUB_CLIENT_SECRET",
+			"COOKIE_ENCRYPTION_KEY",
+			"VAULT_GITHUB_TOKEN",
+			"GITHUB_WEBHOOK_SECRET"
+		]
+	}
+}

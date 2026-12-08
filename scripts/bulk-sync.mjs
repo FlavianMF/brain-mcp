@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Carga inicial (e reparos): envia todas as notas .md do vault local para o bucket R2.
+//
+// Uso:
+//   R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=brain-vault \
+//   node scripts/bulk-sync.mjs /caminho/do/vault [--prune] [--dry-run]
+//
+// --prune   remove do bucket as notas que não existem mais no vault local
+// --dry-run só mostra o que faria
+//
+// As credenciais R2 vêm de: painel Cloudflare > R2 > Manage API tokens (permissão Object Read & Write).
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
+import {
+	DeleteObjectsCommand,
+	ListObjectsV2Command,
+	PutObjectCommand,
+	S3Client,
+} from "@aws-sdk/client-s3";
+
+// MANTENHA IGUAL a src/vault.ts (isIndexable).
+const EXCLUDE_PREFIXES = [".git/", ".obsidian/", "copilot/", "evaluator-bin/", "90_Assets/", "00_META/skills/", "outputs/", "node_modules/"];
+const EXCLUDE_FILES = new Set(["index.md"]);
+const isIndexable = (p) =>
+	p.endsWith(".md") && !EXCLUDE_FILES.has(p) && !EXCLUDE_PREFIXES.some((x) => p.startsWith(x));
+
+const args = process.argv.slice(2);
+const root = args.find((a) => !a.startsWith("--"));
+const prune = args.includes("--prune");
+const dry = args.includes("--dry-run");
+if (!root) {
+	console.error("Uso: node scripts/bulk-sync.mjs /caminho/do/vault [--prune] [--dry-run]");
+	process.exit(1);
+}
+for (const v of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"]) {
+	if (!process.env[v]) {
+		console.error(`Faltando variável de ambiente: ${v}`);
+		process.exit(1);
+	}
+}
+
+const s3 = new S3Client({
+	region: "auto",
+	endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+	credentials: {
+		accessKeyId: process.env.R2_ACCESS_KEY_ID,
+		secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+	},
+});
+const Bucket = process.env.R2_BUCKET;
+
+async function* walk(dir) {
+	for (const e of await readdir(dir, { withFileTypes: true })) {
+		if (e.name === ".git" || e.name === "node_modules") continue;
+		const full = join(dir, e.name);
+		if (e.isDirectory()) yield* walk(full);
+		else if (e.isFile()) yield full;
+	}
+}
+
+const local = new Set();
+const files = [];
+for await (const f of walk(root)) {
+	const rel = relative(root, f).split(sep).join("/");
+	if (isIndexable(rel)) {
+		local.add(rel);
+		files.push([rel, f]);
+	}
+}
+console.log(`${files.length} notas elegíveis em ${root}`);
+
+let done = 0;
+const queue = [...files];
+async function worker() {
+	while (queue.length) {
+		const [key, path] = queue.shift();
+		if (!dry) {
+			await s3.send(
+				new PutObjectCommand({
+					Bucket,
+					Key: key,
+					Body: await readFile(path),
+					ContentType: "text/markdown; charset=utf-8",
+				}),
+			);
+		}
+		if (++done % 100 === 0) console.log(`  ${done}/${files.length}`);
+	}
+}
+await Promise.all(Array.from({ length: 12 }, worker));
+console.log(`${dry ? "(dry-run) " : ""}enviadas: ${done}`);
+
+if (prune) {
+	let token;
+	const stale = [];
+	do {
+		const res = await s3.send(new ListObjectsV2Command({ Bucket, ContinuationToken: token }));
+		for (const o of res.Contents ?? []) if (!local.has(o.Key)) stale.push(o.Key);
+		token = res.IsTruncated ? res.NextContinuationToken : undefined;
+	} while (token);
+	console.log(`${stale.length} objetos no bucket sem nota local`);
+	if (!dry) {
+		for (let i = 0; i < stale.length; i += 1000) {
+			await s3.send(
+				new DeleteObjectsCommand({
+					Bucket,
+					Delete: { Objects: stale.slice(i, i + 1000).map((Key) => ({ Key })) },
+				}),
+			);
+		}
+	}
+}

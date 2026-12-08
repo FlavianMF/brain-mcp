@@ -2,18 +2,18 @@
 
 ## Etapas
 
-1. **Esboço.** Importe o zip da conversa mobile para `docs/esboco-mobile/` e reconcilie com este plano.
-2. **Scaffold.** Crie o Worker com `McpAgent` (Cloudflare Agents SDK) e `wrangler.jsonc`.
-3. **Sync do vault.** Envie as notas e o índice para o Cloudflare (R2 e D1 ou Vectorize).
-4. **Ferramentas de leitura.** Implemente `search`, `read_note` e `list_notes` com testes.
-5. **Autenticação.** Proteja o endpoint (OAuth ou Cloudflare Access).
-6. **Escrita por candidato.** Implemente `add_candidate` e o fluxo de volta ao `sb`.
-7. **Deploy e clientes.** Publique e conecte Claude, Codex e os outros agentes.
+1. [x] Importar o esboço do zip e fazer o projeto passar em `npm run type-check`.
+2. [ ] Criar os recursos no Cloudflare e no GitHub (`docs/deploy.md`, passos 2 a 5).
+3. [ ] Configurar os secrets e fazer o primeiro deploy (passo 6).
+4. [ ] Rodar a carga inicial (`npm run bulk-sync`) e o webhook (passos 7 e 8).
+5. [ ] Conectar um cliente e testar as seis ferramentas (passo 9).
+6. [ ] Adicionar testes automáticos para `vault.ts` (caminhos seguros) e `sync.ts` (HMAC).
+7. [ ] Conectar Claude Code, Codex e ChatGPT.
 
 ## Decisões abertas
 
-- **Armazenamento:** D1 com FTS5 (espelha o `sb`) ou Vectorize (busca semântica)?
-- **Sync:** push do WSL (hook ou `vault_sync.py`) ou GitHub Action?
-- **Auth:** OAuth do Cloudflare Access ou token simples por agente?
-- **Privacidade:** quais pastas do vault saem do WSL? Notas com dado pessoal ficam fora?
-- **Fila de candidatos:** como o WSL puxa os candidatos criados no Cloudflare?
+- **Nome do repo:** o esboço usa `FlavianMF/obisidian_vault`. Confirme o nome real do repo no GitHub.
+- **Branch:** o esboço usa `master`. Confirme.
+- **Fila de candidatos:** `capture_inbox` escreve no inbox. O `sb candidate add` não é exposto no MCP.
+- **Limite de 20 arquivos por push:** pushes maiores exigem `bulk-sync`. Avalie uma fila.
+- **Privacidade:** decida quais pastas entram em `EXCLUDE_PREFIXES`.

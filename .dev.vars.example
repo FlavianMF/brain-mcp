@@ -1,0 +1,5 @@
+GITHUB_CLIENT_ID=<github oauth app client id>
+GITHUB_CLIENT_SECRET=<github oauth app client secret>
+COOKIE_ENCRYPTION_KEY=<openssl rand -hex 32>
+VAULT_GITHUB_TOKEN=<fine-grained PAT, Contents read+write, only the vault repo>
+GITHUB_WEBHOOK_SECRET=<openssl rand -hex 32>
