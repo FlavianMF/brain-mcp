@@ -220,7 +220,7 @@ npx wrangler ai-search stats empty-wildflower-5e17 --namespace brain-vault
 
 A indexação leva alguns minutos. A coluna `Queued` cai até zero. A busca já responde antes disso, com resultados parciais.
 
-Neste deploy apareceram 11 erros na coluna `Errors` durante a indexação. O log do job (`jobs logs`) não mostra a causa. Se os erros persistirem, abra a instância no painel e veja os arquivos com falha.
+Medição de 2026-12-08, no meio do job: 516 indexadas, 74 em processamento, 351 na fila e 11 com erro, de 952 notas. Neste deploy apareceram 11 erros na coluna `Errors` durante a indexação. O log do job (`jobs logs`) não mostra a causa. Se os erros persistirem, abra a instância no painel e veja os arquivos com falha.
 
 ## Passo 10: criar o webhook no GitHub
 

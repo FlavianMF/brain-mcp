@@ -6,6 +6,7 @@ Frente: agents. Home: `~/projetos/agents/home`.
 ## Estado
 
 - Fase: Worker implantado em produção (verified: 2026-12-08 via teste manual de OAuth, busca, captura e webhook).
+- Indexação (2026-12-08 via `wrangler ai-search stats`): 516 indexadas, 74 em processamento, 351 na fila, 11 com erro, de 952 notas. O job `5db9f3ed` ainda roda.
 - Pendente: testar `append_to_note`, achar a causa de 11 erros de indexação e confirmar a busca híbrida no painel.
 - Próximo passo: feche as três pendências. O passo a passo reproduzível está em `docs/runbook-deploy.md`.
 
