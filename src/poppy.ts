@@ -33,3 +33,38 @@ export function poppyResponse(mcpResource: string) {
 		headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
 	});
 }
+
+// Issuer binding do Poppy 0.3. O Muse lê os dois documentos abaixo antes do sign-in.
+// A biblioteca OAuth só publica o recurso `/mcp`, então o Worker completa os dois.
+
+const PRM_ROOT = "/.well-known/oauth-protected-resource";
+const AS_METADATA = "/.well-known/oauth-authorization-server";
+
+/** `resource` deve ser exatamente `https://{domain}`, sem barra final. */
+export function protectedResourceRootResponse(mcpResource: string) {
+	const origin = new URL(mcpResource).origin;
+	return Response.json(
+		{ resource: origin, authorization_servers: [origin], bearer_methods_supported: ["header"] },
+		{ headers: { "cache-control": "public, max-age=300" } },
+	);
+}
+
+/** Acrescenta `https://{domain}` a `protected_resources` no metadata do servidor de autorização. */
+export async function withRootProtectedResource(response: Response, mcpResource: string) {
+	if (!response.ok) return response;
+	const origin = new URL(mcpResource).origin;
+	const metadata = (await response.json()) as { protected_resources?: string[] };
+	const resources = metadata.protected_resources ?? [];
+	if (!resources.includes(origin)) metadata.protected_resources = [origin, ...resources];
+	const headers = new Headers(response.headers);
+	headers.delete("content-length");
+	return new Response(JSON.stringify(metadata), { status: response.status, headers });
+}
+
+export function isRootProtectedResource(url: URL) {
+	return url.pathname === PRM_ROOT;
+}
+
+export function isAuthorizationServerMetadata(url: URL) {
+	return url.pathname === AS_METADATA;
+}

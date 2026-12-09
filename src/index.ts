@@ -3,7 +3,13 @@ import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { GitHubHandler } from "./github-handler";
-import { poppyResponse } from "./poppy";
+import {
+	isAuthorizationServerMetadata,
+	isRootProtectedResource,
+	poppyResponse,
+	protectedResourceRootResponse,
+	withRootProtectedResource,
+} from "./poppy";
 import { handleWebhook } from "./sync";
 import { registerVaultTools } from "./tools";
 import type { Props } from "./utils";
@@ -44,7 +50,7 @@ const defaultHandler = {
 	},
 };
 
-export default new OAuthProvider<Env>({
+const provider = new OAuthProvider<Env>({
 	apiHandler,
 	apiRoute: "/mcp",
 	authorizeEndpoint: "/authorize",
@@ -54,3 +60,18 @@ export default new OAuthProvider<Env>({
 	// A URL que os clientes MCP usam. Todo token fica atrelado a ela.
 	resourceMetadata: { resource: env.MCP_RESOURCE },
 });
+
+// Antes do provider, completa a descoberta que o Poppy exige (ver src/poppy.ts).
+export default {
+	async fetch(request: Request, bindings: Env, ctx: ExecutionContext) {
+		const url = new URL(request.url);
+		if (request.method === "GET" && isRootProtectedResource(url)) {
+			return protectedResourceRootResponse(bindings.MCP_RESOURCE);
+		}
+		const response = await provider.fetch(request, bindings, ctx);
+		if (request.method === "GET" && isAuthorizationServerMetadata(url)) {
+			return withRootProtectedResource(response, bindings.MCP_RESOURCE);
+		}
+		return response;
+	},
+} satisfies ExportedHandler<Env>;
