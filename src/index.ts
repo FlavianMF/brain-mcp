@@ -3,6 +3,7 @@ import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { GitHubHandler } from "./github-handler";
+import { poppyResponse } from "./poppy";
 import { handleWebhook } from "./sync";
 import { registerVaultTools } from "./tools";
 import type { Props } from "./utils";
@@ -36,6 +37,9 @@ const defaultHandler = {
 			return handleWebhook(request, bindings, ctx);
 		}
 		if (url.pathname === "/health") return new Response("ok");
+		if (url.pathname === "/.well-known/poppy.json" && (request.method === "GET" || request.method === "HEAD")) {
+			return poppyResponse(bindings.MCP_RESOURCE);
+		}
 		return GitHubHandler.fetch(request, bindings, ctx);
 	},
 };

@@ -19,7 +19,7 @@ Frente: agents. Home: `~/projetos/agents/home`.
 
 ## Arquivos
 
-- `src/index.ts`: entrada, OAuth e rotas. `src/tools.ts`: ferramentas MCP.
+- `src/index.ts`: entrada, OAuth e rotas. `src/tools.ts`: ferramentas MCP. `src/poppy.ts`: `/.well-known/poppy.json` (Poppy 0.3, para o Meta Muse).
 - `src/vault.ts`: regras de caminho. `src/github.ts`: API do GitHub. `src/sync.ts`: webhook.
 - `scripts/bulk-sync.mjs`: carga inicial no R2. `docs/deploy.md`: desenho. `docs/runbook-deploy.md`: passo a passo.
 
