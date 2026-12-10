@@ -23,6 +23,10 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 - [Publicar poppy.json para o Meta Muse aceitar o brain-mcp](tickets/01-poppy-json-para-meta-muse.md): parcial. O Muse ainda não conecta. O estudo do proxy está em `02-estudo-proxy-muse.md`.
 - [Consolidar os índices do second brain e definir o create_note](tickets/02-consolidacao-indices.md): catálogo no `customMetadata` do R2, manifests gerados só pelo Worker, `index.md` aposentado, `create_note` com commit atômico e plano em 5 fases.
 
+- [Localizar o arquivo da migração Notion](tickets/03-task-localizar-arquivo-migracao.md): resolvido. O arquivo está em `docs/assets/`.
+- [Limites da Cloudflare](tickets/04-research-limites-cloudflare.md): resolvido. O R2 usa o teto de 1000, e o `fetch` externo usa o teto de 50.
+- Fase 0 da spec 03: feita em 2026-12-10. A nota "AdSense em App Flutter Web Atrás de Login" ficou ativa, porque trata de outro conceito.
+
 ## Not yet specified
 
 - `index.sqlite` e `note_edges`: o estado de co-uso não se reconstrói a partir do git. Falta decidir se ele sai do PC.
