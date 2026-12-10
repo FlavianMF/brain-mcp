@@ -1,0 +1,200 @@
+---
+title: Spec 03 — create_note e Worker como gerador do catálogo
+status: aceita
+created: 2026-12-10
+map: map.md
+---
+
+# Spec 03: `create_note` e Worker como gerador do catálogo
+
+Este documento junta o PRD curto, a RFC do contrato e o plano de fases.
+As decisões vêm das rodadas de grilling Q1 a Q42 (`tickets/02-consolidacao-indices.md`).
+
+## Parte A: PRD
+
+### Problema
+
+O second brain tem cinco índices sobre o mesmo dado e três geradores:
+
+- `index.md` (`atualizar_index.py`, manual, parado em 2026-12-02).
+- `00_META/manifests/*.md` (`generate_manifests.py`, em `DRIFT` em 2026-12-10).
+- `00_META/manifests/index.sqlite` (local).
+- R2 `brain-vault` e AI Search `brain-vault` (Worker).
+- `00_META/projects/manifest.yaml` e a tabela manual de `30_MOCs/Painel de Projetos.md`.
+
+Os agentes remotos não criam nota. O pipeline local cria nota só com o PC na tomada.
+Em 2026-12-10, a fila tinha 316 candidatos pendentes, e o pipeline gerou 4 notas duplicadas sobre AdSense e CSP.
+
+### Objetivo
+
+Um agente com o MCP cria uma nota perene correta em um passo, sem humano no caminho.
+Cada tipo de dado tem uma fonte única:
+
+| Dado | Fonte única | Visão gerada |
+|---|---|---|
+| Conteúdo da nota | GitHub (`FlavianMF/obisidian_vault`, `master`) | R2 (cópia) |
+| Catálogo | `customMetadata` de cada objeto no R2 | `00_META/manifests/*.md` |
+| Busca semântica | AI Search | — |
+| Busca local e grafo | `index.sqlite` (local, fora do escopo) | — |
+| Estado de projeto | frontmatter de `40_Projects/*.md` | Painel como `.base` |
+| Dados operacionais de projeto | `00_META/projects/manifest.yaml` | — |
+| Schema de frontmatter | `zod` no Worker, com paridade contra `00_META/Frontmatter-Schema.md` | — |
+
+### Requisitos
+
+1. O MCP expõe a ferramenta `create_note`. O fluxo de autoria (intenção, PRD, RFC, plano, conclusão, playbook) fica no `vault_rules`.
+2. `create_note` escreve em `20_Permanent_Notes/`, `10_Literature_Notes/`, `30_MOCs/` e `40_Projects/`. Nunca escreve em `00_Inbox/`.
+3. Um commit atômico leva a nota, a linha no MOC, a linha no `log.md` e o shard do manifest.
+4. As travas síncronas substituem o portão humano: schema, segredo, MOC, caminho existente e duplicata.
+5. O Worker é o único gravador de `00_META/manifests/*.md`.
+6. O Worker não chama LLM. A promoção de `confidence` continua no `sb garden` (mapa antigo, ticket 05).
+
+### Fora do escopo
+
+- `create_notes_bulk`, `validate_frontmatter`, filtros de busca, `get_manifest` e `create_base` (fog).
+- `index.sqlite` e `note_edges`.
+- Automação no Poco X3 NFC (projeto `telefone-vps`).
+- Apagar ou sobrescrever nota.
+
+## Parte B: RFC do contrato
+
+### Entrada
+
+```ts
+create_note({
+  folder: "20_Permanent_Notes" | "10_Literature_Notes" | "30_MOCs" | "40_Projects",
+  title: string,                 // vira o nome do arquivo, sanitizado
+  frontmatter: object,           // validado pelo schema zod
+  body: string,                  // até 20000 caracteres, sem frontmatter
+  moc?: string,                  // título de um MOC em 30_MOCs/. Obrigatório, exceto com folder 30_MOCs
+  idempotency_key?: string,
+  new_because?: string,          // justifica nota nova quando a trava de duplicata dispara
+})
+```
+
+### Saída
+
+```ts
+{ status: "created" | "replayed", path: string, commit: string, moc: string | null }
+```
+
+### Erros
+
+O erro é um objeto `{ code, message, details }`. O agente decide o próximo passo pelo `code`.
+
+| `code` | Causa | `details` |
+|---|---|---|
+| `invalid_frontmatter` | schema | todos os campos inválidos de uma vez |
+| `invalid_input` | `folder`, `title` vazio ou `moc` ausente | campo |
+| `body_too_long` | corpo acima de 20000 caracteres | tamanho |
+| `secret_detected` | varredura de segredo | regra e linha, sem o valor |
+| `moc_not_found` | o MOC não existe | caminho testado |
+| `exists` | o caminho já existe | caminho |
+| `duplicate` | o AI Search achou nota parecida acima do limiar | até 3 caminhos com score |
+| `idempotency_conflict` | mesma `idempotency_key` com conteúdo diferente | caminho original |
+| `conflict` | o ref mudou 3 vezes seguidas | — |
+
+### Regras do frontmatter
+
+- `confidence` deve ser `low`.
+- `provenance` é obrigatório no `create_note`.
+- `created` usa a data do Worker quando ausente.
+- `path` nunca entra no frontmatter.
+- `status` deve ser `active` ou ausente.
+- Os campos de projeto (`fase`, `prioridade`, `proximo_passo`, `bloqueio`) valem só com `type: project`.
+  `prioridade` aceita `P1`, `P2` ou `P3`. `proximo_passo` e `bloqueio` aceitam até 200 caracteres.
+
+### Nome do arquivo
+
+O Worker remove os caracteres `\ / : * ? " < > | # ^ [ ]` do título, como o `SAFE_FILENAME_RE` de `consolidate.py`.
+O nome do arquivo é `<folder>/<título sanitizado>.md`.
+
+### Sequência
+
+1. Valide a entrada e o frontmatter.
+2. Rode a varredura de segredo no título, no frontmatter e no corpo.
+3. Se existir `idempotency_key`, leia `idem:<key>` no KV. Se o hash do conteúdo for igual, devolva `replayed` sem commit.
+4. Confira que o caminho não existe e que o MOC existe.
+5. Consulte o AI Search com o título e o resumo. Se o score passar do limiar e `new_because` faltar, devolva `duplicate`.
+6. Monte quatro blobs: a nota, o MOC com a linha `- [[Título]]` no fim, o `log.md` e o shard do manifest.
+7. Crie a tree e o commit pela Git Data API. Atualize o ref sem `force`.
+8. Se o ref mudou, refaça os passos 4 a 7, até 3 vezes. Depois disso, devolva `conflict`.
+9. Grave `idem:<key>` no KV com o caminho e o hash.
+
+A linha do `log.md` segue a regra 8 do vault:
+`## [AAAA-MM-DD HH:MM] organizacao | Criação via MCP em <caminho>`.
+
+### Catálogo no R2
+
+O webhook grava cada nota no R2 com estes campos em `customMetadata`:
+`commit`, `title`, `type`, `tags`, `created`, `confidence`, `status` e `summary`.
+O Worker trunca o `summary` para caber no limite do `customMetadata` (ticket `04-research-limites-cloudflare.md`).
+A reconstrução completa usa o `npm run bulk-sync`, que grava os mesmos campos.
+
+### Geração dos manifests
+
+- O `create_note` grava o shard afetado no próprio commit. Ele não depende do webhook.
+- O webhook regenera os shards só em push externo. Ele calcula as linhas novas e compara com o shard atual.
+  Se nada mudou, ele não faz commit. Esse diff impede o loop.
+- O webhook ignora um push que só muda `00_META/manifests/`.
+- A regra de shard (tipo e semestre) reproduz `shard_rows` e `semester_key` de `generate_manifests.py`.
+- O `vault_sync.py` e o `generate_manifests.py` passam a checar sem gravar (modo `--check`).
+
+### Índice do AI Search
+
+O `isIndexable` passa a excluir `00_META/manifests/` e os rascunhos `00_Inbox/<8 hex>-*.md`.
+O `00_Inbox/inbox.md` continua no índice. Mantenha `src/vault.ts` e `scripts/bulk-sync.mjs` iguais.
+
+### Alternativas rejeitadas
+
+- `_catalog.json` no R2: duplica o `customMetadata`, que o `list` já devolve.
+- Manter o `index.md`: repete os manifests e cobre só `20_Permanent_Notes/`.
+- Debounce com Durable Object: o commit do `create_note` já leva o shard, e o diff do webhook evita o loop.
+- Escrita em `00_Inbox/`: o `00_Inbox/` mistura capturas e candidatos, e a regra 7 exige MOC.
+- LLM no Worker: o Worker faz só o trabalho determinístico.
+
+## Parte C: plano de fases
+
+Cada fase é um PR mesclável. Uma regra de governança muda só na fase que a torna verdadeira.
+
+### Fase 0: limpeza sem código
+
+- Deduplicação do inbox e das notas de projeto, conforme `tickets/02-consolidacao-indices.md`.
+- Arquivo dos órfãos em `00_Inbox/Archive/`: `directives.json`, `Untitled.base` e os 16 rascunhos `<uuid>-*.md`.
+- Nova regra 1 do `CLAUDE.md` do vault: o corpo é imutável, e o pipeline só edita `status`, `supersedes`, `confidence` e `verified`, com linha no `log.md`.
+- `META.md` com `status: superseded`. A seção de schema do `SKILL.md` vira ponteiro para `Frontmatter-Schema.md`.
+- Docs do brain-mcp: "Limites e cuidados" do `deploy.md` vai para "Armadilhas" do `runbook-deploy.md`.
+  `escopo.md` e `plano.md` cedem lugar a esta spec. A remoção dos três arquivos exige confirmação explícita do usuário.
+- `isIndexable` sem `00_META/manifests/` e sem rascunhos do `sb`.
+- Rodada do `sb consolidate --apply` com o PC na tomada para os 316 candidatos.
+
+### Fase 1: validador e paridade
+
+- Schema `zod` em `src/schema.ts`.
+- Teste de paridade: o teste lê `Frontmatter-Schema.md` e compara campos e enums.
+- Primeiros testes automáticos do repo: `vault.ts`, `sync.ts` (HMAC) e o schema.
+
+### Fase 2: `create_note` com MOC atômico
+
+- Ferramenta `create_note`, Git Data API, KV de idempotência e trava de duplicata.
+- Gerador de shard em TypeScript, com teste de paridade contra a saída do Python no vault real.
+- `customMetadata` no webhook e no `bulk-sync`.
+
+### Fase 3: Worker como gerador dos manifests
+
+- Regeneração por diff no webhook.
+- `vault_sync.py` e `generate_manifests.py` em modo de checagem.
+- `index.md` com `status: superseded` e ponteiro para `00_META/manifests/INDEX.md`. Aposente o `atualizar_index.py`.
+- Nova regra 9 do `CLAUDE.md`: o Worker regenera os manifests. Atualize o `SKILL.md` e o `escopo` deste repo no mesmo PR.
+
+### Fase 4: deploy e teste real
+
+AVISO: `npx wrangler deploy` publica em produção. Peça confirmação antes.
+
+Casos de aceite, primeiro pelo conector do Claude e depois pelo Meta Muse:
+
+1. Crie `40_Projects/notion-obsidian-migration.md` com o MOC `Painel de Projetos`.
+2. Crie `40_Projects/telefone-vps.md`.
+3. Tente criar uma quinta nota sobre AdSense e CSP. O Worker deve devolver `duplicate`.
+4. Repita a chamada 1 com a mesma `idempotency_key`. O Worker deve devolver `replayed` sem commit.
+5. Confira que o shard de `project` mudou no mesmo commit e que o webhook não fez commit extra.

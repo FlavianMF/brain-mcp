@@ -19,10 +19,11 @@ import {
 } from "@aws-sdk/client-s3";
 
 // MANTENHA IGUAL a src/vault.ts (isIndexable).
-const EXCLUDE_PREFIXES = [".git/", ".obsidian/", "copilot/", "evaluator-bin/", "90_Assets/", "00_META/skills/", "outputs/", "node_modules/"];
+const EXCLUDE_PREFIXES = [".git/", ".obsidian/", "copilot/", "evaluator-bin/", "90_Assets/", "00_META/skills/", "outputs/", "node_modules/", "00_META/manifests/"];
 const EXCLUDE_FILES = new Set(["index.md"]);
+const SB_DRAFT = /^00_Inbox\/[0-9a-f]{8}-[^/]*\.md$/;
 const isIndexable = (p) =>
-	p.endsWith(".md") && !EXCLUDE_FILES.has(p) && !EXCLUDE_PREFIXES.some((x) => p.startsWith(x));
+	p.endsWith(".md") && !EXCLUDE_FILES.has(p) && !SB_DRAFT.test(p) && !EXCLUDE_PREFIXES.some((x) => p.startsWith(x));
 
 const args = process.argv.slice(2);
 const root = args.find((a) => !a.startsWith("--"));

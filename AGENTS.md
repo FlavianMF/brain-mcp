@@ -5,10 +5,9 @@ Frente: agents. Home: `~/projetos/agents/home`.
 
 ## Estado
 
-- Fase: Worker implantado em produção (verified: 2026-12-08 via teste manual de OAuth, busca, captura e webhook).
-- Indexação (2026-12-08 via `wrangler ai-search stats`): 516 indexadas, 74 em processamento, 351 na fila, 11 com erro, de 952 notas. O job `5db9f3ed` ainda roda.
-- Pendente: testar `append_to_note`, achar a causa de 11 erros de indexação e confirmar a busca híbrida no painel.
-- Próximo passo: feche as três pendências. O passo a passo reproduzível está em `docs/runbook-deploy.md`.
+O frontmatter de `40_Projects/brain-mcp.md` no vault é a fonte do estado (fase, próximo passo, bloqueio).
+Leia com `sb projects list`. Atualize com `sb projects update brain-mcp`.
+O plano atual está em `docs/wayfinder/map.md` e `docs/wayfinder/03-create-note-spec.md`.
 
 ## Arquitetura
 
@@ -21,7 +20,7 @@ Frente: agents. Home: `~/projetos/agents/home`.
 
 - `src/index.ts`: entrada, OAuth e rotas. `src/tools.ts`: ferramentas MCP. `src/poppy.ts`: `/.well-known/poppy.json` (Poppy 0.3, para o Meta Muse).
 - `src/vault.ts`: regras de caminho. `src/github.ts`: API do GitHub. `src/sync.ts`: webhook.
-- `scripts/bulk-sync.mjs`: carga inicial no R2. `docs/deploy.md`: desenho. `docs/runbook-deploy.md`: passo a passo.
+- `scripts/bulk-sync.mjs`: carga inicial no R2. `docs/runbook-deploy.md`: passo a passo e armadilhas.
 
 ## Regras
 

@@ -10,12 +10,15 @@ const EXCLUDE_PREFIXES = [
 	"00_META/skills/",
 	"outputs/",
 	"node_modules/",
+	"00_META/manifests/", // resumos repetidos de cada nota, geram ruído na busca
 ];
 const EXCLUDE_FILES = new Set(["index.md"]); // catálogo gerado (~196 KB), gera ruído na busca
+const SB_DRAFT = /^00_Inbox\/[0-9a-f]{8}-[^/]*\.md$/; // rascunhos do `sb` antes da consolidação
 
 export function isIndexable(path: string): boolean {
 	if (!path.endsWith(".md")) return false;
 	if (EXCLUDE_FILES.has(path)) return false;
+	if (SB_DRAFT.test(path)) return false;
 	return !EXCLUDE_PREFIXES.some((p) => path.startsWith(p));
 }
 

@@ -325,3 +325,12 @@ gh repo view FlavianMF/obisidian_vault --json visibility --jq .visibility    # P
 | 404 ao reenviar a entrega | `--jq` arredonda o id | Leia o id do JSON bruto |
 | 404 mesmo com id certo | Falta o escopo `admin:repo_hook` | Rode `gh auth refresh` |
 | O Claude não chama a ferramenta | Prompt só com o termo | Peça a ferramenta pelo nome |
+
+### Limites e cuidados
+
+- **Sincronização:** cada push copia até 20 arquivos, por causa do teto de subrequests do plano gratuito. Um push maior avisa no log. Nesse caso, rode o `bulk-sync`. Faça o mesmo para uma branch nova.
+- **Atraso de índice:** o AI Search reindexa o bucket sozinho. Se precisar do índice na hora, use **Sync** no painel. O `read_note` lê o R2 ou o GitHub e não depende do índice.
+- **Excluídos do índice:** `index.md`, `copilot/`, `evaluator-bin/`, `90_Assets/`, `00_META/skills/`, `00_META/manifests/`, `.obsidian/` e os rascunhos `00_Inbox/<8 hex>-*.md` do `sb`.
+- **Exclusão nova:** o webhook não apaga do R2 um arquivo que já estava lá. Depois do deploy, rode `bulk-sync --prune --dry-run`, confira a lista e rode de novo sem `--dry-run`.
+- **Conflitos de escrita:** o Worker refaz até 3 vezes um commit que conflita com o pipeline noturno no mesmo arquivo.
+- **Segurança:** o PAT só enxerga um repo. O login OAuth pede apenas `read:user`. O webhook valida o HMAC.

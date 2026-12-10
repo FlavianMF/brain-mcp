@@ -1,0 +1,47 @@
+filters:
+  and:
+    - file.inFolder("Projetos")
+properties:
+  status:
+    displayName: Status
+  area:
+    displayName: Área
+views:
+  - type: table
+    name: Todos os projetos
+    groupBy:
+      property: note.status
+      direction: ASC
+    groupOrder:
+      - Active
+      - Paused
+      - Ideia
+      - Archived
+      - null
+    order:
+      - file.name
+      - note.status
+      - note.area
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: kanban
+    name: Kanban
+    groupBy:
+      property: note.status
+      direction: ASC
+    groupOrder:
+      - Active
+      - Paused
+      - Ideia
+      - Archived
+      - null
+    order:
+      - file.name
+      - note.area
+  - type: cards
+    name: Cartões
+    order:
+      - file.name
+      - note.status
+      - note.area

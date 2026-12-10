@@ -1,0 +1,84 @@
+filters:
+  and:
+    - file.inFolder("Tarefas")
+    - file.hasLink("FIT - Flex")
+formulas:
+  dias_para_vencimento: 'if(due, (due - today()).days(), "")'
+  atrasada: 'due < today() and status != "Finalizado"'
+properties:
+  status:
+    displayName: Status
+  due:
+    displayName: Vencimento
+  tipo:
+    displayName: Tipo
+  projeto:
+    displayName: Projeto
+  formula.dias_para_vencimento:
+    displayName: Dias p/ vencer
+views:
+  - type: table
+    name: Todas as tarefas
+    order:
+      - file.name
+      - note.status
+      - note.due
+      - note.tipo
+      - formula.dias_para_vencimento
+    sort:
+      - property: note.due
+        direction: ASC
+      - property: file.name
+        direction: ASC
+  - type: kanban
+    name: Kanban da semana
+    filters:
+      and:
+        - 'due >= today()'
+        - 'due < today() + "7 days"'
+    groupBy:
+      property: note.status
+      direction: ASC
+    groupOrder:
+      - A Fazer
+      - Iniciado
+      - Finalizado
+      - Backlog
+      - null
+    order:
+      - file.name
+      - note.due
+      - note.tipo
+  - type: kanban
+    name: Kanban do mês
+    filters:
+      and:
+        - 'due >= today()'
+        - 'due < today() + "1 month"'
+    groupBy:
+      property: note.status
+      direction: ASC
+    groupOrder:
+      - A Fazer
+      - Iniciado
+      - Finalizado
+      - Backlog
+      - null
+    order:
+      - file.name
+      - note.due
+      - note.tipo
+  - type: table
+    name: Atrasadas
+    filters:
+      and:
+        - 'due < today()'
+        - 'status != "Finalizado"'
+    order:
+      - file.name
+      - note.status
+      - note.due
+      - note.tipo
+    sort:
+      - property: note.due
+        direction: ASC

@@ -1,0 +1,29 @@
+filters:
+  and:
+    - file.inFolder("Pessoas")
+properties:
+  relacao:
+    displayName: Relação
+  aniversario:
+    displayName: Aniversário
+views:
+  - type: table
+    name: Todas as pessoas
+    groupBy:
+      property: note.relacao
+      direction: ASC
+    order:
+      - file.name
+      - note.relacao
+      - note.aniversario
+    sort:
+      - property: note.aniversario
+        direction: ASC
+      - property: file.name
+        direction: ASC
+  - type: cards
+    name: Cartões
+    order:
+      - file.name
+      - note.relacao
+      - note.aniversario

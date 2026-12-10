@@ -1,0 +1,37 @@
+---
+label: wayfinder:map
+---
+
+# Map: consolidar o second brain e o brain-mcp
+
+## Destination
+
+Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com commit atômico, o Worker como gerador único do catálogo e uma fonte única por tipo de dado.
+
+## Notes
+
+- Tracker: Markdown local em `docs/wayfinder/tickets/`. O repo não tem `docs/agents/`.
+- Idioma português, estilo STE-80 (`~/.agents/skills/ste80/ste80.md`).
+- Skills: `grilling` e `domain-modeling` em tickets de decisão, `research` em tickets de pesquisa.
+- Premissa: as decisões do mapa `~/dotfiles/.scratch/second-brain-llm-memory/map.md` valem e não se redecidem.
+  Elas cobrem o `sb consolidate`, a promoção de `confidence`, o `sb garden` e os timers `systemd`.
+- Restrições: sem deploy, push, `git reset` ou remoção sem confirmação explícita do usuário.
+  Não edite `20_Permanent_Notes/` direto. Use `sb candidate add` ou o `create_note`.
+
+## Decisions so far
+
+- [Publicar poppy.json para o Meta Muse aceitar o brain-mcp](tickets/01-poppy-json-para-meta-muse.md): parcial. O Muse ainda não conecta. O estudo do proxy está em `02-estudo-proxy-muse.md`.
+- [Consolidar os índices do second brain e definir o create_note](tickets/02-consolidacao-indices.md): catálogo no `customMetadata` do R2, manifests gerados só pelo Worker, `index.md` aposentado, `create_note` com commit atômico e plano em 5 fases.
+
+## Not yet specified
+
+- `index.sqlite` e `note_edges`: o estado de co-uso não se reconstrói a partir do git. Falta decidir se ele sai do PC.
+- `get_manifest`: extensão futura do `list_notes` com as linhas do catálogo.
+- `create_notes_bulk`, `validate_frontmatter`, filtros de busca e `create_base`.
+- Painel de Projetos como `.base`: o desenho da view depende da migração do Notion.
+- Limiar de score da trava `duplicate`: a fase 4 calibra o valor com as 4 notas de AdSense.
+
+## Out of scope
+
+- Automação de manutenção no Poco X3 NFC: vai para o projeto `telefone-vps` (Q20, Q29).
+- LLM dentro do Worker (Q19).

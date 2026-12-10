@@ -4,9 +4,8 @@ Versão remota do second brain. Um Worker no Cloudflare expõe o vault como serv
 Claude, ChatGPT, Cursor e outros agentes conectam pela mesma URL.
 
 - Arquitetura e regras: `AGENTS.md`.
-- Deploy: `docs/deploy.md`.
-- Passo a passo reproduzível, com valores e armadilhas: `docs/runbook-deploy.md`.
-- Escopo e decisões: `docs/escopo.md` e `docs/plano.md`.
+- Deploy, passo a passo reproduzível, com valores e armadilhas: `docs/runbook-deploy.md`.
+- Plano e decisões: `docs/wayfinder/map.md` e `docs/wayfinder/03-create-note-spec.md`.
 
 ## Conectar um agente
 
