@@ -15,7 +15,7 @@ function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
 }
 
 /** Verifica X-Hub-Signature-256 (HMAC SHA-256) em tempo constante. */
-async function verifySignature(body: string, header: string | null, secret: string): Promise<boolean> {
+export async function verifySignature(body: string, header: string | null, secret: string): Promise<boolean> {
 	if (!header?.startsWith("sha256=")) return false;
 	const hex = header.slice("sha256=".length);
 	if (!/^[0-9a-f]{64}$/i.test(hex)) return false;
