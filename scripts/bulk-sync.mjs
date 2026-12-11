@@ -100,7 +100,9 @@ if (prune) {
 		token = res.IsTruncated ? res.NextContinuationToken : undefined;
 	} while (token);
 	console.log(`${stale.length} objetos no bucket sem nota local`);
-	if (!dry) {
+	if (dry) {
+		for (const key of stale) console.log(`  (dry-run) remove ${key}`);
+	} else {
 		for (let i = 0; i < stale.length; i += 1000) {
 			await s3.send(
 				new DeleteObjectsCommand({
