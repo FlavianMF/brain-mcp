@@ -34,4 +34,6 @@ O plano atual está em `docs/wayfinder/map.md` e `docs/wayfinder/03-create-note-
 ## Comandos
 
 - `npm run dev`: sobe o Worker local na porta 8788.
-- `npm run type-check`: confere os tipos. Ainda não há testes automáticos.
+- `npm run type-check`: confere os tipos do Worker e de `test/`.
+- `npm test`: roda o `vitest`. O teste de paridade lê `$VAULT_DIR/00_META/Frontmatter-Schema.md` (padrão `~/obsidian_vault`). Sem o vault, ele pula.
+- Se mudar `src/schema.ts`, mude a tabela de `Frontmatter-Schema.md` no vault junto. O inverso também vale.

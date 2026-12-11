@@ -26,6 +26,7 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 - [Localizar o arquivo da migração Notion](tickets/03-task-localizar-arquivo-migracao.md): resolvido. O arquivo está em `docs/assets/`.
 - [Limites da Cloudflare](tickets/04-research-limites-cloudflare.md): resolvido. O R2 usa o teto de 1000, e o `fetch` externo usa o teto de 50.
 - Fase 0 da spec 03: feita em 2026-12-10. A nota "AdSense em App Flutter Web Atrás de Login" ficou ativa, porque trata de outro conceito.
+- Fase 1 da spec 03: feita em 2026-12-11. O schema `zod` está em `src/schema.ts`, com paridade contra `Frontmatter-Schema.md`. `traycer_task` entrou nos campos de projeto, porque a nota canônica o lista.
 
 ## Not yet specified
 
