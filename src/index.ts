@@ -61,9 +61,19 @@ const provider = new OAuthProvider<Env>({
 	resourceMetadata: { resource: env.MCP_RESOURCE },
 });
 
+// O OAuthProvider gera issuer, endpoints e callback a partir de `request.url`.
+// Atrás de um proxy, o Worker sempre vê o host do workers.dev. Por isso a origem vem de
+// `MCP_RESOURCE` e nunca de um header do cliente (`X-Forwarded-Host` seria forjável).
+// Monte a URL a partir da origem: `url.host = ...` manteria a porta do pedido original.
+function withPublicOrigin(request: Request, mcpResource: string) {
+	const url = new URL(request.url);
+	return new Request(new URL(url.pathname + url.search, new URL(mcpResource).origin), request);
+}
+
 // Antes do provider, completa a descoberta que o Poppy exige (ver src/poppy.ts).
 export default {
-	async fetch(request: Request, bindings: Env, ctx: ExecutionContext) {
+	async fetch(incoming: Request, bindings: Env, ctx: ExecutionContext) {
+		const request = withPublicOrigin(incoming, bindings.MCP_RESOURCE);
 		const url = new URL(request.url);
 		if (request.method === "GET" && isRootProtectedResource(url)) {
 			return protectedResourceRootResponse(bindings.MCP_RESOURCE);
