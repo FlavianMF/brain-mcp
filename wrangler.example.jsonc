@@ -5,7 +5,8 @@
 	"compatibility_date": "2026-03-27",
 	"compatibility_flags": ["nodejs_compat"],
 	"vars": {
-		// URL que os clientes MCP usam. Ajuste depois do primeiro deploy e faça deploy de novo.
+		// URL pública que os clientes MCP usam. Pode ser o host de um proxy (ver docs/wayfinder/02-estudo-proxy-muse.md).
+		// Ajuste depois do primeiro deploy e faça deploy de novo.
 		"MCP_RESOURCE": "https://brain-mcp.<seu-subdominio>.workers.dev/mcp",
 		"VAULT_REPO": "FlavianMF/obisidian_vault",
 		"VAULT_BRANCH": "master",
