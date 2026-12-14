@@ -1,5 +1,7 @@
 ---
 label: wayfinder:map
+status: closed
+closed: 2026-12-14
 ---
 
 # Map: caixa de notificações do second brain
@@ -34,7 +36,16 @@ O mapa não implementa nada.
 
 ## Not yet specified
 
-Nada. O caminho até o destino está claro. A spec está escrita em [`../04-notificacoes-spec.md`](../04-notificacoes-spec.md) (status `proposta`) e espera a revisão de Flavian.
+Nada. O mapa está fechado.
+
+## Implementação
+
+Flavian aprovou a spec em 2026-12-14. As três fases foram entregues no mesmo dia.
+
+- Fase 1: PR #2 do `brain-mcp` (exclusão da busca, módulo da linha, edição com `sha`).
+- Fase 2: PR #3 do `brain-mcp` (as quatro ferramentas).
+- Fase 3: deploy do Worker, arquivos e migração no vault, regra 10 no `CLAUDE.md` do vault e PR #40 dos dotfiles. Os casos de aceite 1 a 8 passaram em produção.
+- As capturas `obsidian-skills`, `phonebox` e `capella-agent` também migraram para `notificacoes.md`.
 
 ## Out of scope
 
