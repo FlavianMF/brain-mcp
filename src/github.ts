@@ -101,6 +101,97 @@ export async function appendToFile(
 	}
 }
 
+/** O arquivo não existe. O chamador decide o erro (ex.: `inbox_missing`). */
+export class FileMissingError extends Error {
+	constructor(public path: string) {
+		super(`Arquivo não encontrado: ${path}`);
+	}
+}
+
+/** O GitHub recusou a gravação com 409/422 nas 3 tentativas. */
+export class ConflictError extends Error {
+	constructor(public path: string) {
+		super(`Conflito de gravação em ${path} após 3 tentativas.`);
+	}
+}
+
+export type EditOutcome<T> = { result: T; commit: string | null };
+
+/**
+ * Edita um arquivo existente com a `sha` lida (controle otimista de concorrência).
+ * `transform` recebe o texto atual e devolve o texto novo, ou `text: null` para não gravar.
+ * Em 409/422 relê o arquivo e chama `transform` de novo, até 3 vezes. Depois lança `ConflictError`.
+ * Lança `FileMissingError` se o arquivo não existir. Nunca cria arquivo.
+ */
+export async function editFile<T>(
+	env: Env,
+	path: string,
+	transform: (text: string) => { text: string | null; result: T },
+	message: string,
+): Promise<EditOutcome<T>> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const current = await getFile(env, path);
+		if (!current) throw new FileMissingError(path);
+		const { text, result } = transform(current.text);
+		if (text === null || text === current.text) return { result, commit: null };
+		const res = await putFile(env, path, text, message, current.sha);
+		if (res.ok) {
+			const json = (await res.json()) as { commit?: { sha?: string } };
+			return { result, commit: json.commit?.sha ?? null };
+		}
+		if (res.status === 409 || res.status === 422) continue;
+		throw new Error(`GitHub edit ${path}: ${res.status} ${await res.text()}`);
+	}
+	throw new ConflictError(path);
+}
+
+export type ReplaceResult = { found: boolean; before?: string; after?: string };
+
+/** Troca a primeira linha que `match` aceita por `replace(linha)`. Não toca nas outras linhas. */
+export async function replaceLine(
+	env: Env,
+	path: string,
+	match: (line: string) => boolean,
+	replace: (line: string) => string | null,
+	message: string,
+): Promise<EditOutcome<ReplaceResult>> {
+	return editFile<ReplaceResult>(
+		env,
+		path,
+		(text) => {
+			const lines = text.split("\n");
+			const i = lines.findIndex(match);
+			if (i < 0) return { text: null, result: { found: false } };
+			const after = replace(lines[i]);
+			if (after === null) return { text: null, result: { found: true, before: lines[i] } };
+			const before = lines[i];
+			lines[i] = after;
+			return { text: lines.join("\n"), result: { found: true, before, after } };
+		},
+		message,
+	);
+}
+
+/** Remove as linhas que `shouldRemove` aceita. Devolve as linhas removidas, na ordem do arquivo. */
+export async function removeLines(
+	env: Env,
+	path: string,
+	shouldRemove: (line: string) => boolean,
+	message: string,
+): Promise<EditOutcome<string[]>> {
+	return editFile(
+		env,
+		path,
+		(text) => {
+			const kept: string[] = [];
+			const removed: string[] = [];
+			for (const line of text.split("\n")) (shouldRemove(line) ? removed : kept).push(line);
+			return { text: removed.length ? kept.join("\n") : null, result: removed };
+		},
+		message,
+	);
+}
+
 export type CompareFile = {
 	filename: string;
 	status: "added" | "modified" | "removed" | "renamed" | "copied" | "changed" | "unchanged";
