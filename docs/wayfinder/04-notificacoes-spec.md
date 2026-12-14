@@ -1,6 +1,6 @@
 ---
 title: Spec 04 — caixa de notificações do second brain
-status: proposta
+status: implementada
 created: 2026-12-14
 map: notificacoes/map.md
 ---
