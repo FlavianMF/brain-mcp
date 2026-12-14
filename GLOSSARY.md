@@ -1,0 +1,42 @@
+# Glossário
+
+## Notificação
+
+Aviso curto de que um tema mudou. Aponta para a nota que guarda o fato completo e não a substitui.
+
+## Tema
+
+Assunto que um agente acompanha, como `MB249` ou `brain-mcp`. A notificação leva o tema numa tag.
+
+## Captura
+
+Linha comum do inbox, escrita por `capture_inbox`. Uma captura espera o pipeline do vault. Uma notificação espera um agente.
+
+## Caixa de notificações
+
+Arquivo `00_Inbox/notificacoes.md`. Guarda só notificações e fica separado das capturas do `inbox.md`. Um agente fecha uma notificação, e o pipeline do vault não a processa.
+
+## Origem
+
+Agente e projeto que escreveram a notificação, no molde `agente/projeto`.
+
+## Fechar (ack)
+
+Marcar a notificação como tratada. O fechamento vale para todas as sessões e registra quem fechou e quando.
+
+## Expirada
+
+Notificação pendente com mais de 30 dias. Fica escondida da leitura padrão e continua no arquivo.
+
+## Id da notificação
+
+Identificador curto de uma notificação, como `n-3f9a`. Serve para fechar a notificação certa.
+
+
+## Arquivar
+
+Mover uma notificação fechada há mais de 30 dias do arquivo ativo para o arquivo de notificações, com `archive_notifications`. A linha segue idêntica e nunca sai do vault.
+
+## Arquivo de notificações
+
+Arquivo `00_Inbox/notificacoes-arquivo.md`. Recebe só as notificações arquivadas e só aceita anexo. Nenhuma ferramenta o lê, e a busca do Worker o exclui.
