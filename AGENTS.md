@@ -25,7 +25,7 @@ O plano atual está em `docs/wayfinder/map.md` e `docs/wayfinder/03-create-note-
 ## Regras
 
 - O vault `~/obsidian_vault` segue o `CLAUDE.md` dele. A escrita remota só anexa. Nunca apague nem sobrescreva.
-- Mantenha `EXCLUDE_PREFIXES` igual em `src/vault.ts` e `scripts/bulk-sync.mjs`.
+- Mantenha `EXCLUDE_PREFIXES` e `EXCLUDE_FILES` iguais em `src/vault.ts` e `scripts/bulk-sync.mjs`.
 - Nenhum segredo entra no repo. Use `wrangler secret put` e `.dev.vars` (ignorado pelo git).
 - `wrangler.jsonc` fica fora do git (ids da conta). Copie de `wrangler.example.jsonc` num clone novo.
 - Rode `npm run cf-typegen` depois de mudar `wrangler.jsonc`.

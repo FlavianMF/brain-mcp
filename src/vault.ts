@@ -12,7 +12,11 @@ const EXCLUDE_PREFIXES = [
 	"node_modules/",
 	"00_META/manifests/", // resumos repetidos de cada nota, geram ruído na busca
 ];
-const EXCLUDE_FILES = new Set(["index.md"]); // catálogo gerado (~196 KB), gera ruído na busca
+const EXCLUDE_FILES = new Set([
+	"index.md", // catálogo gerado (~196 KB), gera ruído na busca
+	"00_Inbox/notificacoes.md", // caixa de notificações: o conteúdo não pode voltar na busca
+	"00_Inbox/notificacoes-arquivo.md",
+]);
 const SB_DRAFT = /^00_Inbox\/[0-9a-f]{8}-[^/]*\.md$/; // rascunhos do `sb` antes da consolidação
 
 export function isIndexable(path: string): boolean {

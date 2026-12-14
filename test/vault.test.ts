@@ -5,6 +5,9 @@ describe("isIndexable", () => {
 	it.each([
 		["20_Permanent_Notes/Nota.md", true],
 		["00_Inbox/inbox.md", true],
+		["00_Inbox/notificacoes.md", false],
+		["00_Inbox/notificacoes-arquivo.md", false],
+		["00_Inbox/Archive/notificacoes.md", true],
 		["40_Projects/brain-mcp.md", true],
 		["20_Permanent_Notes/img.png", false],
 		["index.md", false],
