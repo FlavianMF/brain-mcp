@@ -1,5 +1,6 @@
 // Webhook do GitHub: a cada push, copia as notas alteradas para o R2.
 // O AI Search reindexa o bucket a partir do R2.
+import { catalogMetadata } from "./catalog";
 import { compareCommits, getRaw } from "./github";
 import { isIndexable } from "./vault";
 
@@ -99,7 +100,7 @@ async function syncPush(env: Env, before: string, after: string): Promise<void> 
 		if (text === null) continue;
 		await env.VAULT_R2.put(path, text, {
 			httpMetadata: { contentType: "text/markdown; charset=utf-8" },
-			customMetadata: { commit: after },
+			customMetadata: catalogMetadata(path, text, after),
 		});
 		synced++;
 	}

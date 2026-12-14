@@ -176,9 +176,23 @@ Cada fase é um PR mesclável. Uma regra de governança muda só na fase que a t
 
 ### Fase 2: `create_note` com MOC atômico
 
+Status: código feito em 2026-12-14 (`feat/create-note`). Falta o deploy e o teste real da fase 4.
+
 - Ferramenta `create_note`, Git Data API, KV de idempotência e trava de duplicata.
 - Gerador de shard em TypeScript, com teste de paridade contra a saída do Python no vault real.
 - `customMetadata` no webhook e no `bulk-sync`.
+
+Decisões da implementação:
+
+- O `customMetadata` guarda cada valor com `encodeURIComponent`. O cabeçalho `x-amz-meta-*` do S3 só aceita ASCII, e os dois gravadores usam o mesmo código.
+  O leitor da fase 3 usa `decodeCatalogMetadata`.
+- O `create_note` também reescreve `00_META/manifests/INDEX.md` (contagens e lista de shards), senão o `--check` acusa drift.
+  Se o tipo passa de 150 linhas, o commit apaga o shard antigo e cria os novos.
+- A KV de idempotência é o `OAUTH_KV`, com a chave `idem:<key>` e TTL de 30 dias.
+- A busca do AI Search fora do ar deixa a trava `duplicate` sem efeito naquela chamada. A escrita segue.
+- O limiar padrão da trava é 0.8. O `DUPLICATE_SCORE_THRESHOLD` (var opcional) o substitui. A fase 4 calibra.
+- `frontmatter.title` ausente recebe o argumento `title`. Se existir e for diferente, o erro é `invalid_frontmatter`.
+- O frontmatter é plano e lido à mão no vault. Valor com quebra de linha, item de lista com vírgula ou colchete, e escalar que começa com `[` dão `invalid_frontmatter`.
 
 ### Fase 3: Worker como gerador dos manifests
 

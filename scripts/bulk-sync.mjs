@@ -8,9 +8,12 @@
 // --prune   remove do bucket as notas que não existem mais no vault local
 // --dry-run só mostra o que faria
 //
+// Variável opcional VAULT_COMMIT: o commit do vault que a carga reflete (vai no customMetadata).
+//
 // As credenciais R2 vêm de: painel Cloudflare > R2 > Manage API tokens (permissão Object Read & Write).
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import { catalogMetadata } from "../src/catalog.ts"; // Node 22 apaga os tipos. O arquivo não tem imports.
 import {
 	DeleteObjectsCommand,
 	ListObjectsV2Command,
@@ -59,6 +62,7 @@ async function* walk(dir) {
 	}
 }
 
+const commit = process.env.VAULT_COMMIT ?? ""; // opcional: o commit do vault que a carga reflete
 const local = new Set();
 const files = [];
 for await (const f of walk(root)) {
@@ -76,12 +80,14 @@ async function worker() {
 	while (queue.length) {
 		const [key, path] = queue.shift();
 		if (!dry) {
+			const body = await readFile(path);
 			await s3.send(
 				new PutObjectCommand({
 					Bucket,
 					Key: key,
-					Body: await readFile(path),
+					Body: body,
 					ContentType: "text/markdown; charset=utf-8",
+					Metadata: catalogMetadata(key, body.toString("utf8"), commit),
 				}),
 			);
 		}
