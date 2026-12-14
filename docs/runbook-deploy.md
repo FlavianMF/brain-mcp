@@ -272,7 +272,7 @@ Em **Recent Deliveries**, o código de resposta de um push deve ser 202.
 claude mcp add --transport http brain https://brain-mcp.flavianmelquiades.workers.dev/mcp
 ```
 
-Abra `/mcp` no Claude Code, escolha `brain` e faça o login com o GitHub. A tela deve mostrar "Signed in and connected to brain" e seis ferramentas: `vault_rules`, `search_notes`, `read_note`, `list_notes`, `capture_inbox` e `append_to_note`.
+Abra `/mcp` no Claude Code, escolha `brain` e faça o login com o GitHub. A tela deve mostrar "Signed in and connected to brain" e dez ferramentas: `vault_rules`, `search_notes`, `read_note`, `list_notes`, `capture_inbox`, `append_to_note`, `notify`, `list_notifications`, `ack_notification` e `archive_notifications`.
 
 **Armadilha:** digitar só um termo, como `AdSense CSP nonce`, não chama a ferramenta. O Claude trata o termo como uma tarefa. Peça a ferramenta pelo nome.
 

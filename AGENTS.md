@@ -14,17 +14,20 @@ O plano atual está em `docs/wayfinder/map.md` e `docs/wayfinder/03-create-note-
 - GitHub é a fonte da verdade do vault. O Worker lê e escreve por API com um PAT de um só repo.
 - Um webhook de push copia as notas `.md` para o R2. O AI Search indexa o R2 (busca híbrida).
 - Autenticação: OAuth do GitHub. Só os logins de `ALLOWED_GITHUB_USERS` usam o MCP.
-- Ferramentas: `vault_rules`, `search_notes`, `read_note`, `list_notes`, `capture_inbox`, `append_to_note`.
+- Ferramentas: `vault_rules`, `search_notes`, `read_note`, `list_notes`, `capture_inbox`, `append_to_note`, `notify`, `list_notifications`, `ack_notification`, `archive_notifications`.
 
 ## Arquivos
 
 - `src/index.ts`: entrada, OAuth e rotas. `src/tools.ts`: ferramentas MCP. `src/poppy.ts`: `/.well-known/poppy.json` (Poppy 0.3, para o Meta Muse).
+- `src/notifications.ts`: formato da linha de notificação (puro). `src/notification-ops.ts`: lógica das quatro ferramentas de notificação.
 - `src/vault.ts`: regras de caminho. `src/github.ts`: API do GitHub. `src/sync.ts`: webhook.
 - `scripts/bulk-sync.mjs`: carga inicial no R2. `docs/runbook-deploy.md`: passo a passo e armadilhas.
 
 ## Regras
 
 - O vault `~/obsidian_vault` segue o `CLAUDE.md` dele. A escrita remota só anexa. Nunca apague nem sobrescreva.
+- Exceção estreita: `ack_notification` e `archive_notifications` editam só linhas de `00_Inbox/notificacoes.md`. Nenhuma ferramenta edita nota nem apaga conteúdo.
+- O Worker nunca cria `00_Inbox/notificacoes.md` nem `notificacoes-arquivo.md`. Um commit manual no vault cria cada um.
 - Mantenha `EXCLUDE_PREFIXES` e `EXCLUDE_FILES` iguais em `src/vault.ts` e `scripts/bulk-sync.mjs`.
 - Nenhum segredo entra no repo. Use `wrangler secret put` e `.dev.vars` (ignorado pelo git).
 - `wrangler.jsonc` fica fora do git (ids da conta). Copie de `wrangler.example.jsonc` num clone novo.

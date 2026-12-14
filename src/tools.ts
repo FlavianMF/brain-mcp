@@ -1,8 +1,16 @@
 // Ferramentas MCP do second brain. Escrita é SÓ por anexação (regras do CLAUDE.md do vault):
 // sem apagar, sem sobrescrever, sem editar texto existente.
+// Exceção estreita: as ferramentas de notificação editam só linhas de 00_Inbox/notificacoes.md.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { appendToFile, getFile } from "./github";
+import {
+	NotificationError,
+	ackNotification,
+	archiveNotifications,
+	listNotifications,
+	notify,
+} from "./notification-ops";
 import {
 	APPENDABLE_PREFIXES,
 	INBOX_PATH,
@@ -13,6 +21,18 @@ import {
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (t: string) => ({ content: [{ type: "text" as const, text: t }], isError: true });
+
+/** Roda uma operação de notificação. Devolve o resultado em JSON, ou o erro como `{ code, message, details }`. */
+async function runNotification<T>(op: () => Promise<T>) {
+	try {
+		return text(JSON.stringify(await op(), null, 2));
+	} catch (e) {
+		if (e instanceof NotificationError) {
+			return fail(JSON.stringify({ code: e.code, message: e.message, details: e.details }, null, 2));
+		}
+		throw e;
+	}
+}
 
 export function registerVaultTools(server: McpServer, env: Env) {
 	server.registerTool(
@@ -151,5 +171,61 @@ export function registerVaultTools(server: McpServer, env: Env) {
 			}
 			return text(`Anexado em ${p}. O índice (index.md) ainda precisa ser regenerado pelo seu script.`);
 		},
+	);
+
+	server.registerTool(
+		"notify",
+		{
+			description:
+				"Grava uma notificação em 00_Inbox/notificacoes.md. Use só ao mudar o status de um projeto, registrar uma decisão ou encerrar um assunto, e só com tema de projeto ativo. Chame vault_rules antes. Se já existe uma notificação pendente idêntica, devolve 'replayed' sem gravar.",
+			inputSchema: z.object({
+				tema: z.string().describe("Slug do projeto ativo (letras, números, ponto, hífen e sublinhado)."),
+				resumo: z.string().describe("Uma linha, até 300 caracteres. Sem segredo."),
+				nota: z.string().describe("Título da nota com o fato completo, sem colchetes."),
+				origem: z.string().describe("Quem notifica, no molde agente/projeto (ex.: claude/home)."),
+			}),
+		},
+		async (input) => runNotification(() => notify(env, input, nowParts(env.TIMEZONE).stamp)),
+	);
+
+	server.registerTool(
+		"list_notifications",
+		{
+			description:
+				"Lista as notificações de 00_Inbox/notificacoes.md, da mais nova para a mais antiga. Por padrão devolve só as pendentes e esconde as expiradas (mais de 30 dias). Só lê.",
+			inputSchema: z.object({
+				temas: z.array(z.string()).optional().describe("Filtra por tema. Sem valor, devolve todos os temas."),
+				estado: z.enum(["pendente", "fechada", "todas"]).optional().describe("Padrão: pendente."),
+				include_expired: z.boolean().optional().describe("Padrão: false."),
+				limit: z.number().optional().describe("Padrão 50, de 1 a 200."),
+			}),
+		},
+		async (input) => runNotification(() => listNotifications(env, input, nowParts(env.TIMEZONE).stamp)),
+	);
+
+	server.registerTool(
+		"ack_notification",
+		{
+			description:
+				"Fecha uma notificação para todas as sessões. Chame só quando o assunto não exigir mais ação de nenhum agente. Se exigir outro passo, feche esta e crie uma nova com notify. Repetir a chamada devolve 'already_closed'.",
+			inputSchema: z.object({
+				id: z.string().describe("Block id da notificação (ex.: n-3f9a)."),
+				origem: z.string().describe("Quem fecha, no molde agente/projeto."),
+			}),
+		},
+		async (input) => runNotification(() => ackNotification(env, input, nowParts(env.TIMEZONE).stamp)),
+	);
+
+	server.registerTool(
+		"archive_notifications",
+		{
+			description:
+				"Move as notificações fechadas há mais de 'dias' dias para 00_Inbox/notificacoes-arquivo.md. Chame só quando Flavian pedir. Use dry_run para ver o efeito antes.",
+			inputSchema: z.object({
+				dias: z.number().optional().describe("Padrão 30, mínimo 1."),
+				dry_run: z.boolean().optional().describe("Padrão false. Com true, não grava."),
+			}),
+		},
+		async (input) => runNotification(() => archiveNotifications(env, input, nowParts(env.TIMEZONE).stamp)),
 	);
 }
