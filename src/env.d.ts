@@ -32,6 +32,8 @@ interface Env {
 	ALLOWED_GITHUB_USERS: string;
 	AI_SEARCH_INSTANCE: string;
 	TIMEZONE: string;
+	/** Score mínimo do AI Search para a trava `duplicate` do `create_note`. Opcional. */
+	DUPLICATE_SCORE_THRESHOLD?: string;
 
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;

@@ -206,3 +206,69 @@ export async function compareCommits(env: Env, base: string, head: string): Prom
 	const json = (await res.json()) as { files?: CompareFile[] };
 	return json.files ?? [];
 }
+
+/** O ref andou entre a leitura e a gravação. O chamador relê e tenta de novo. */
+export class RefMovedError extends Error {
+	constructor() {
+		super("O ref do vault mudou durante a gravação.");
+	}
+}
+
+async function gh(env: Env, path: string, init?: RequestInit): Promise<Response> {
+	return fetch(`${API}/repos/${env.VAULT_REPO}/${path}`, {
+		...init,
+		headers: { ...headers(env), ...(init?.body ? { "Content-Type": "application/json" } : {}) },
+	});
+}
+
+/** SHA do commit na ponta da branch do vault. */
+export async function getHeadCommit(env: Env): Promise<string> {
+	const res = await gh(env, `git/ref/heads/${encodeURIComponent(env.VAULT_BRANCH)}`);
+	if (!res.ok) throw new Error(`GitHub getHead: ${res.status}`);
+	return ((await res.json()) as { object: { sha: string } }).object.sha;
+}
+
+/** Nomes dos arquivos de uma pasta numa ref. Devolve [] se a pasta não existe. */
+export async function listDir(env: Env, path: string, ref: string): Promise<string[]> {
+	const res = await gh(env, `contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`);
+	if (res.status === 404) return [];
+	if (!res.ok) throw new Error(`GitHub listDir ${path}: ${res.status}`);
+	const json = (await res.json()) as { name: string; type: string }[];
+	return Array.isArray(json) ? json.filter((e) => e.type === "file").map((e) => e.name) : [];
+}
+
+export type TreeChange = { path: string; text: string | null };
+
+/**
+ * Cria um commit com vários arquivos de uma vez (Git Data API) e move a branch sem `force`.
+ * `text: null` apaga o arquivo. Lança `RefMovedError` se outro commit chegou antes.
+ */
+export async function commitFiles(env: Env, parent: string, changes: TreeChange[], message: string): Promise<string> {
+	const commitRes = await gh(env, `git/commits/${parent}`);
+	if (!commitRes.ok) throw new Error(`GitHub getCommit: ${commitRes.status}`);
+	const baseTree = ((await commitRes.json()) as { tree: { sha: string } }).tree.sha;
+
+	const tree = changes.map((c) =>
+		c.text === null
+			? { path: c.path, mode: "100644", type: "blob", sha: null }
+			: { path: c.path, mode: "100644", type: "blob", content: c.text },
+	);
+	const treeRes = await gh(env, "git/trees", { method: "POST", body: JSON.stringify({ base_tree: baseTree, tree }) });
+	if (!treeRes.ok) throw new Error(`GitHub createTree: ${treeRes.status} ${await treeRes.text()}`);
+	const treeSha = ((await treeRes.json()) as { sha: string }).sha;
+
+	const newCommit = await gh(env, "git/commits", {
+		method: "POST",
+		body: JSON.stringify({ message, tree: treeSha, parents: [parent] }),
+	});
+	if (!newCommit.ok) throw new Error(`GitHub createCommit: ${newCommit.status} ${await newCommit.text()}`);
+	const sha = ((await newCommit.json()) as { sha: string }).sha;
+
+	const ref = await gh(env, `git/refs/heads/${encodeURIComponent(env.VAULT_BRANCH)}`, {
+		method: "PATCH",
+		body: JSON.stringify({ sha, force: false }),
+	});
+	if (ref.status === 422 || ref.status === 409) throw new RefMovedError();
+	if (!ref.ok) throw new Error(`GitHub updateRef: ${ref.status} ${await ref.text()}`);
+	return sha;
+}

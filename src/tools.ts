@@ -3,6 +3,8 @@
 // Exceção estreita: as ferramentas de notificação editam só linhas de 00_Inbox/notificacoes.md.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { CREATE_FOLDERS, CreateNoteError, createNote } from "./create-note";
+import { createNoteDeps } from "./create-note-env";
 import { appendToFile, getFile } from "./github";
 import {
 	NotificationError,
@@ -28,6 +30,18 @@ async function runNotification<T>(op: () => Promise<T>) {
 		return text(JSON.stringify(await op(), null, 2));
 	} catch (e) {
 		if (e instanceof NotificationError) {
+			return fail(JSON.stringify({ code: e.code, message: e.message, details: e.details }, null, 2));
+		}
+		throw e;
+	}
+}
+
+/** Roda o `create_note`. Devolve o resultado em JSON, ou o erro como `{ code, message, details }`. */
+async function runCreateNote(op: () => Promise<unknown>) {
+	try {
+		return text(JSON.stringify(await op(), null, 2));
+	} catch (e) {
+		if (e instanceof CreateNoteError) {
 			return fail(JSON.stringify({ code: e.code, message: e.message, details: e.details }, null, 2));
 		}
 		throw e;
@@ -171,6 +185,26 @@ export function registerVaultTools(server: McpServer, env: Env) {
 			}
 			return text(`Anexado em ${p}. O índice (index.md) ainda precisa ser regenerado pelo seu script.`);
 		},
+	);
+
+	server.registerTool(
+		"create_note",
+		{
+			description:
+				"Cria uma nota nova no vault, com commit atômico: a nota, a linha no MOC, o log.md e o manifest. Nunca sobrescreve. Chame vault_rules antes e leia a seção de frontmatter. Nota nova nasce com confidence low e provenance obrigatória. Erros voltam como { code, message, details }: use o code para decidir o próximo passo (duplicate: leia as notas citadas e, se a nova se justifica, repita com new_because).",
+			inputSchema: z.object({
+				folder: z.enum(CREATE_FOLDERS).describe("Pasta de destino. Nunca 00_Inbox."),
+				title: z.string().describe("Título da nota. Vira o nome do arquivo, sem / \\ : * ? \" < > | # ^ [ ]."),
+				frontmatter: z
+					.record(z.string(), z.unknown())
+					.describe("Campos do Frontmatter-Schema: type, tags e provenance são obrigatórios. confidence só aceita low."),
+				body: z.string().describe("Corpo em Markdown, sem frontmatter, até 20000 caracteres. Use [[links]] na primeira ocorrência."),
+				moc: z.string().optional().describe("Título de um MOC em 30_MOCs/. Obrigatório, exceto com folder 30_MOCs."),
+				idempotency_key: z.string().optional().describe("Repetir a chamada com a mesma chave e o mesmo conteúdo devolve 'replayed' sem commit."),
+				new_because: z.string().optional().describe("Por que a nota é nova, quando a trava duplicate disparar."),
+			}),
+		},
+		async (input) => runCreateNote(() => createNote(createNoteDeps(env), input)),
 	);
 
 	server.registerTool(
