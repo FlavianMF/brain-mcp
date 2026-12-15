@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogMetadata, catalogRow, decodeCatalogMetadata, extractSummary, readNote } from "../src/catalog";
+import { catalogMetadata, catalogRow, decodeCatalogMetadata, extractSummary, readNote, rowFromMetadata } from "../src/catalog";
 import { parseManifestRows } from "../src/manifest";
 
 const NOTE = `---
@@ -66,9 +66,23 @@ describe("catalogRow e catalogMetadata", () => {
 		expect(back.summary).toContain("parágrafo");
 	});
 
+	it("a linha volta do metadata igual à linha da nota, com provenance e seen_in", () => {
+		const note = "---\ntitle: T\ntype: trap\ntags: [a]\ncreated: 2026-12-01\nprovenance: sb-pipeline\nconfidence: low\nseen_in: [x, y]\n---\nResumo da nota.\n";
+		const meta = catalogMetadata("20_Permanent_Notes/T.md", note, "c1");
+		const back = rowFromMetadata("20_Permanent_Notes/T.md", meta);
+		expect(back.type).toBe("trap");
+		expect(back.row).toEqual(catalogRow("20_Permanent_Notes/T.md", note).row);
+		expect(back.row).toMatchObject({ provenance: "sb-pipeline", seen_in: "x, y" });
+	});
+
+	it("objeto antigo sem provenance e seen_in dá colunas vazias", () => {
+		const { row } = rowFromMetadata("a.md", { title: "A", type: "x", tags: "", created: "", confidence: "", status: "", summary: "s", commit: "c" });
+		expect(row).toMatchObject({ provenance: "", seen_in: "", title: "A" });
+	});
+
 	it("cabe nos 8192 bytes do R2 com título e tags enormes", () => {
 		const big = `---\ntitle: ${"ã".repeat(2000)}\ntype: x\ntags: [${"ç".repeat(3000)}]\n---\ncorpo\n`;
-		const meta = catalogMetadata("a.md", big, "c");
+		const meta = catalogMetadata("a.md", big.replace("---\ncorpo", `provenance: ${"é".repeat(3000)}\nseen_in: [${"ü".repeat(3000)}]\n---\ncorpo`), "c");
 		const bytes = Object.entries(meta).reduce((n, [k, v]) => n + k.length + v.length, 0);
 		expect(bytes).toBeLessThan(8192);
 	});

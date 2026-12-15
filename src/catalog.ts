@@ -164,18 +164,41 @@ export function catalogMetadata(path: string, text: string, commit: string): Rec
 		confidence: row.confidence,
 		status: String(Array.isArray(data.status) ? "" : (data.status ?? "")),
 		summary: row.summary,
+		provenance: row.provenance,
+		seen_in: row.seen_in,
 	};
 	// Teto por campo. O resumo já tem 160 caracteres. Título e tags longos perdem o excedente.
 	meta.title = truncate(meta.title, 400);
 	meta.tags = truncate(meta.tags, 1000);
+	meta.provenance = truncate(meta.provenance, 400);
+	meta.seen_in = truncate(meta.seen_in, 1000);
 	// O cabeçalho `x-amz-meta-*` do S3 só aceita ASCII. Os dois gravadores (webhook e bulk-sync) codificam igual.
 	const encoded = Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, encodeURIComponent(v)]));
-	const bytes = Object.entries(encoded).reduce((n, [k, v]) => n + k.length + v.length, 0);
-	if (bytes > METADATA_BUDGET) encoded.tags = "";
+	const size = () => Object.entries(encoded).reduce((n, [k, v]) => n + k.length + v.length, 0);
+	// Acima do teto, os campos mais longos e menos úteis saem, um a um.
+	for (const key of ["tags", "seen_in", "provenance"]) if (size() > METADATA_BUDGET) encoded[key] = "";
 	return encoded;
 }
 
 /** Inverso de `catalogMetadata`: o valor legível de cada campo. */
 export function decodeCatalogMetadata(meta: Record<string, string>): Record<string, string> {
 	return Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, decodeURIComponent(v)]));
+}
+
+/** A linha de catálogo e o tipo a partir do `customMetadata` de um objeto do R2. `path` é a chave do objeto. */
+export function rowFromMetadata(path: string, meta: Record<string, string>): { type: string; row: CatalogRow } {
+	const m = decodeCatalogMetadata(meta);
+	return {
+		type: m.type || "unclassified",
+		row: {
+			path,
+			title: m.title ?? "",
+			tags: m.tags ?? "",
+			created: m.created ?? "",
+			provenance: m.provenance ?? "",
+			confidence: m.confidence ?? "",
+			seen_in: m.seen_in ?? "",
+			summary: m.summary ?? "",
+		},
+	};
 }

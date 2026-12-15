@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertSafePath, isIndexable } from "../src/vault";
+import { assertSafePath, inManifestScope, isIndexable } from "../src/vault";
 
 describe("isIndexable", () => {
 	it.each([
@@ -18,6 +18,21 @@ describe("isIndexable", () => {
 		["90_Assets/Template.md", false],
 	])("%s -> %s", (path, expected) => {
 		expect(isIndexable(path)).toBe(expected);
+	});
+});
+
+describe("inManifestScope", () => {
+	it.each([
+		["20_Permanent_Notes/Nota.md", true],
+		["log.md", true],
+		["30_MOCs/Painel.md", true],
+		["00_Inbox/inbox.md", false],
+		["00_Inbox/Archive/antiga.md", false],
+		["00_META/manifests/INDEX.md", false],
+		["index.md", false],
+		["20_Permanent_Notes/img.png", false],
+	])("%s -> %s", (path, expected) => {
+		expect(inManifestScope(path)).toBe(expected);
 	});
 });
 
