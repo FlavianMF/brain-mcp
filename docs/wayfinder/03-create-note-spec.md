@@ -260,3 +260,13 @@ Casos de aceite, primeiro pelo conector do Claude e depois pelo Meta Muse:
 9. Repita o reparo. Confira que o segundo reparo não gera commit.
 10. Compare a saída do TypeScript com o `--check` no vault real, com o escopo novo.
 11. Logue o CPU de uma regeneração no Workers real. Se passar de 10 ms, a spec cai para o plano pago ou para `limits.cpu_ms`.
+
+#### Resultado do caso 11 (2026-12-15)
+
+O caso 11 reprovou o limite de 10 ms. O `wrangler tail --format json` mediu o `cpuTime` por evento `POST /webhook/github` na versão `99f35a1f`:
+
+- Push com nota nova: `cpuTime` 26 ms, `wallTime` 3653 ms.
+- Push com remoção: `cpuTime` 24 ms, `wallTime` 3927 ms.
+- Eco do commit de regeneração: `cpuTime` 1 ms, sem gravação e sem commit extra.
+
+Decisão pendente: a spec cai para o plano pago ou para `limits.cpu_ms`. O `src/sync.ts` chama `compareCommits` em todo push e não usa o payload. Nenhum log distingue os dois caminhos.
