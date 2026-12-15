@@ -30,6 +30,8 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 - Fase 2 da spec 03: código feito em 2026-12-14. A ferramenta `create_note` e o gerador de shard têm testes. Falta o deploy (fase 4).
 - Fase 1 da spec 03: feita em 2026-12-11. O schema `zod` está em `src/schema.ts`, com paridade contra `Frontmatter-Schema.md`. `traycer_task` entrou nos campos de projeto, porque a nota canônica o lista.
 
+- Fase 3 da spec 03: especificada em 2026-12-14. O mapa [`fase-3/map.md`](fase-3/map.md) está fechado e a spec 03 traz a seção reescrita. Falta implementar.
+
 ## Not yet specified
 
 - `index.sqlite` e `note_edges`: o estado de co-uso não se reconstrói a partir do git. Falta decidir se ele sai do PC.

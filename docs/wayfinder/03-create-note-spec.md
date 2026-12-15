@@ -196,10 +196,39 @@ Decisões da implementação:
 
 ### Fase 3: Worker como gerador dos manifests
 
-- Regeneração por diff no webhook.
-- `vault_sync.py` e `generate_manifests.py` em modo de checagem.
-- `index.md` com `status: superseded` e ponteiro para `00_META/manifests/INDEX.md`. Aposente o `atualizar_index.py`.
-- Nova regra 9 do `CLAUDE.md`: o Worker regenera os manifests. Atualize o `SKILL.md` e o `escopo` deste repo no mesmo PR.
+Esta fase entrega em três PRs, um por repo, nesta ordem. Cada passo só entra depois que o anterior é verdade em produção.
+Os tickets em `fase-3/tickets/` guardam o raciocínio de cada decisão.
+
+#### PR 1: `brain-mcp` (webhook e reparo)
+
+- A regeneração roda em `ctx.waitUntil`, depois de `syncPush`. Ela é incremental: lê só as notas alteradas, atualiza as linhas com `planManifestUpdate` e compara com os shards atuais.
+- O commit de regeneração usa a mensagem `chore(manifests): regenerate <n> shards after <sha7>` e o autor do PAT. Ele não escreve no `log.md`. Diff vazio não gera commit.
+- O escopo do manifest é o de `isIndexable`, menos `00_Inbox/` e menos arquivo vazio. O `INDEX.md` ajusta as contagens com ±1 em remoção e renomeação.
+- O webhook usa `before`, `after` e `commits[].added/modified/removed` do payload. Se o payload vier truncado ou sem campos, ele cai para o `compare`.
+- O tipo antigo de nota editada ou removida vem de `R2.head`, antes do `put` ou do `delete`.
+- A regeneração lê os nomes dos shards pelo `INDEX.md`, usa `getRaw` e lê só os shards afetados. Só o `fetch` ao GitHub conta nos 50 subrequests. O R2 usa o teto de 1.000.
+- A regeneração roda só com até 8 arquivos indexáveis no push. Acima disso, o webhook não regenera e registra `console.warn`. O `MAX_FILES_PER_PUSH` de 20 continua valendo só para copiar notas ao R2.
+- O retry de ref tem orçamento dinâmico. O webhook conta as chamadas ao GitHub e só tenta de novo se a tentativa seguinte couber nos 50.
+- A rota `POST /repair/manifests` fica fora do OAuth. Ela exige `Authorization: Bearer <REPAIR_TOKEN>`, comparado em tempo constante. O `?type=` limita o reparo a um tipo. A rota lista o `customMetadata` do R2, gera os shards e o `INDEX.md` e comita só se o resultado difere do `master`.
+- O `bulk-sync --repair-manifests` sobe o R2 e chama a rota, tipo por tipo, com `REPAIR_URL` e `REPAIR_TOKEN`. Sem a flag, nada muda.
+- Depois do aceite da Fase 4, um commit atualiza o `escopo` deste repo.
+
+#### PR 2: vault (governança e scripts)
+
+- O `vault_sync.py` para de gravar manifests e chama o `rebuild_search_index` direto, depois do `git pull` e do próprio commit. O `--check` só avisa e nunca falha o sync.
+- A CLI do `generate_manifests.py` perde o modo de escrita, e a CLI sem flag roda `--check`. O `write_manifests` fica só para o `dev_sandbox.py` e os testes. A função `in_manifest_scope` aplica o escopo novo ao `build_manifest_files` e ao `--check`.
+- O `sb garden` reporta a deriva que persiste por mais de uma rodada, com o comando de reparo. O `sb status` mostra o mesmo comando. Nenhum dos dois repara sozinho.
+- O `index.md` ganha `status: superseded` e um ponteiro no topo para `00_META/manifests/INDEX.md`. O corpo fica congelado, com a data da troca.
+- A regra 9 do `CLAUDE.md` passa a dizer: "**Manifests:** o Worker regenera `00_META/manifests/` depois de cada push. Não rode script para regenerar. Se o `sb garden` ou o `sb status` reportar deriva, rode `npm run bulk-sync -- --repair-manifests`."
+- O `SKILL.md` do `second-brain-sync` ganha uma linha no Behavior 1: o Worker gera os manifests e o agente só os lê.
+
+#### PR 3: `~/projetos/llm/router`
+
+- O `atualizar_index.py` troca o corpo por uma mensagem de aposentadoria que aponta para o Worker e sai com código 1. A remoção do arquivo exige confirmação explícita.
+
+#### Coexistência
+
+Entre o PR 1 e o PR 2, o `vault_sync.py` e o Worker gravam manifests. Isso é seguro, porque a regeneração não faz commit quando o resultado é igual ao arquivo atual.
 
 ### Fase 4: deploy e teste real
 
@@ -212,3 +241,9 @@ Casos de aceite, primeiro pelo conector do Claude e depois pelo Meta Muse:
 3. Tente criar uma quinta nota sobre AdSense e CSP. O Worker deve devolver `duplicate`.
 4. Repita a chamada 1 com a mesma `idempotency_key`. O Worker deve devolver `replayed` sem commit.
 5. Confira que o shard de `project` mudou no mesmo commit e que o webhook não fez commit extra.
+6. Faça um push externo de uma nota. Confira um commit de regeneração, com o shard e o `INDEX.md` corretos. Confira os campos do payload real.
+7. Faça um push com 9 ou mais arquivos indexáveis. Confira que o Worker não regenera e registra o aviso. Confira que o `--check` mostra a deriva e que `bulk-sync --repair-manifests` a corrige.
+8. Remova e renomeie notas, incluindo uma troca de tipo. Confira que o tipo antigo perde a linha.
+9. Repita o reparo. Confira que o segundo reparo não gera commit.
+10. Compare a saída do TypeScript com o `--check` no vault real, com o escopo novo.
+11. Logue o CPU de uma regeneração no Workers real. Se passar de 10 ms, a spec cai para o plano pago ou para `limits.cpu_ms`.
