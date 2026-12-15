@@ -4,11 +4,12 @@ import {
 	SHARD_THRESHOLD,
 	isShardOf,
 	parseManifestRows,
+	planManifestChanges,
 	planManifestUpdate,
 	renderTable,
 	semesterKey,
 	shardRows,
-	updateIndex,
+	setTypeRow,
 } from "../src/manifest";
 
 const row = (path: string, created = "2026-12-01"): CatalogRow => ({
@@ -124,8 +125,112 @@ describe("planManifestUpdate", () => {
 	});
 });
 
-describe("updateIndex", () => {
+describe("setTypeRow", () => {
 	it("deixa o texto igual se o formato é desconhecido", () => {
-		expect(updateIndex("outro formato", "a", 1, ["by_type/a.md"], "20_x")).toBe("outro formato");
+		expect(setTypeRow("outro formato", "a", 1, ["by_type/a.md"])).toBe("outro formato");
+	});
+});
+
+describe("planManifestChanges", () => {
+	const PROJECT_DIR = "00_META/manifests/by_type/project.md";
+	const INDEX_FILE = "00_META/manifests/INDEX.md";
+	const shardOf = (rows: CatalogRow[]) => ({ project: { "project.md": renderTable(rows) } });
+
+	it("nota nova: insere a linha e soma 1 no tipo e na pasta", () => {
+		const plan = planManifestChanges({
+			changes: [{ path: "40_Projects/m.md", oldType: null, next: { type: "project", row: row("40_Projects/m.md") } }],
+			existing: shardOf([row("40_Projects/a.md"), row("40_Projects/z.md")]),
+			indexText: INDEX,
+		});
+		expect(parseManifestRows(plan.writes.get(PROJECT_DIR) ?? "").map((r) => r.path)).toEqual([
+			"40_Projects/a.md",
+			"40_Projects/m.md",
+			"40_Projects/z.md",
+		]);
+		const index = plan.writes.get(INDEX_FILE) ?? "";
+		expect(index).toContain("| project | 3 | by_type/project.md |");
+		expect(index).toContain("| 40_Projects | 3 |");
+	});
+
+	it("nota editada: troca a linha e deixa o INDEX igual", () => {
+		const edited = { ...row("40_Projects/a.md"), title: "Novo título" };
+		const plan = planManifestChanges({
+			changes: [{ path: "40_Projects/a.md", oldType: "project", next: { type: "project", row: edited } }],
+			existing: shardOf([row("40_Projects/a.md"), row("40_Projects/z.md")]),
+			indexText: INDEX,
+		});
+		expect(plan.writes.get(PROJECT_DIR)).toContain("Novo título");
+		expect(plan.writes.has(INDEX_FILE)).toBe(false);
+	});
+
+	it("nota removida: tira a linha e subtrai 1 do tipo e da pasta", () => {
+		const plan = planManifestChanges({
+			changes: [{ path: "40_Projects/a.md", oldType: "project", next: null }],
+			existing: shardOf([row("40_Projects/a.md"), row("40_Projects/z.md")]),
+			indexText: INDEX,
+		});
+		expect(parseManifestRows(plan.writes.get(PROJECT_DIR) ?? "").map((r) => r.path)).toEqual(["40_Projects/z.md"]);
+		const index = plan.writes.get(INDEX_FILE) ?? "";
+		expect(index).toContain("| project | 1 | by_type/project.md |");
+		expect(index).toContain("| 40_Projects | 1 |");
+	});
+
+	it("a última nota do tipo apaga o shard e a linha do tipo no INDEX", () => {
+		const plan = planManifestChanges({
+			changes: [{ path: "20_Permanent_Notes/d.md", oldType: "decision", next: null }],
+			existing: { decision: { "decision.md": renderTable([row("20_Permanent_Notes/d.md")]) } },
+			indexText: INDEX,
+		});
+		expect(plan.deletes).toEqual(["00_META/manifests/by_type/decision.md"]);
+		const index = plan.writes.get(INDEX_FILE) ?? "";
+		expect(index).not.toContain("| decision |");
+		expect(index).toContain("| 20_Permanent_Notes | 4 |");
+	});
+
+	it("troca de tipo: a linha sai do tipo antigo e entra no novo, com a pasta igual", () => {
+		const plan = planManifestChanges({
+			changes: [{ path: "20_Permanent_Notes/d.md", oldType: "decision", next: { type: "project", row: row("20_Permanent_Notes/d.md") } }],
+			existing: { ...shardOf([row("40_Projects/a.md")]), decision: { "decision.md": renderTable([row("20_Permanent_Notes/d.md")]) } },
+			indexText: INDEX,
+		});
+		expect(plan.deletes).toEqual(["00_META/manifests/by_type/decision.md"]);
+		const index = plan.writes.get(INDEX_FILE) ?? "";
+		expect(index).toContain("| project | 2 | by_type/project.md |");
+		expect(index).not.toContain("| decision |");
+		expect(index).toContain("| 20_Permanent_Notes | 5 |");
+	});
+
+	it("renomeação entre pastas move a contagem da pasta", () => {
+		const plan = planManifestChanges({
+			changes: [
+				{ path: "40_Projects/a.md", oldType: "project", next: null },
+				{ path: "20_Permanent_Notes/a.md", oldType: null, next: { type: "project", row: row("20_Permanent_Notes/a.md") } },
+			],
+			existing: shardOf([row("40_Projects/a.md"), row("40_Projects/z.md")]),
+			indexText: INDEX,
+		});
+		const index = plan.writes.get(INDEX_FILE) ?? "";
+		expect(index).toContain("| project | 2 | by_type/project.md |");
+		expect(index).toContain("| 40_Projects | 1 |");
+		expect(index).toContain("| 20_Permanent_Notes | 6 |");
+	});
+
+	it("arquivo na raiz conta em (root), antes das pastas", () => {
+		const plan = planManifestChanges({
+			changes: [{ path: "log.md", oldType: null, next: { type: "project", row: row("log.md") } }],
+			existing: shardOf([]),
+			indexText: INDEX,
+		});
+		const index = plan.writes.get(INDEX_FILE) ?? "";
+		expect(index.indexOf("| (root) | 1 |")).toBeLessThan(index.indexOf("| 20_Permanent_Notes |"));
+	});
+
+	it("sem INDEX, grava só os shards", () => {
+		const plan = planManifestChanges({
+			changes: [{ path: "a.md", oldType: null, next: { type: "x", row: row("a.md") } }],
+			existing: {},
+			indexText: null,
+		});
+		expect([...plan.writes.keys()]).toEqual(["00_META/manifests/by_type/x.md"]);
 	});
 });

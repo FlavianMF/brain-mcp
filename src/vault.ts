@@ -26,6 +26,11 @@ export function isIndexable(path: string): boolean {
 	return !EXCLUDE_PREFIXES.some((p) => path.startsWith(p));
 }
 
+/** O escopo do manifest: `isIndexable`, menos `00_Inbox/`. O arquivo vazio fica fora por outro teste (tamanho). */
+export function inManifestScope(path: string): boolean {
+	return isIndexable(path) && !path.startsWith("00_Inbox/");
+}
+
 /** Pastas onde agentes podem ANEXAR (nunca sobrescrever) conteúdo a notas existentes. */
 export const APPENDABLE_PREFIXES = [
 	"20_Permanent_Notes/",

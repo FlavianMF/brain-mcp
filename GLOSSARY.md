@@ -40,3 +40,27 @@ Mover uma notificação fechada há mais de 30 dias do arquivo ativo para o arqu
 ## Arquivo de notificações
 
 Arquivo `00_Inbox/notificacoes-arquivo.md`. Recebe só as notificações arquivadas e só aceita anexo. Nenhuma ferramenta o lê, e a busca do Worker o exclui.
+
+## Catálogo
+
+Lista das notas indexáveis do vault, com título, tipo, tags, data, confiança e resumo. A fonte é o `customMetadata` de cada objeto no R2.
+
+## Manifest
+
+Visão do catálogo em Markdown, em `00_META/manifests/`. O agente lê o manifest para achar nota. Só o Worker grava o manifest.
+
+## Shard
+
+Arquivo do manifest que guarda as linhas de um tipo de nota, em `by_type/`. Um tipo grande se divide por semestre.
+
+## Regeneração
+
+Recálculo dos shards e do `INDEX.md` a partir das notas que mudaram. A regeneração não faz commit quando o resultado é igual ao arquivo atual.
+
+## Push externo
+
+Push no vault que o `create_note` não fez, como um commit manual ou do pipeline local. Só o push externo dispara a regeneração com efeito.
+
+## Reparo
+
+Regeneração completa de um tipo (ou de todos) a partir do catálogo do R2, pela rota `POST /repair/manifests`. O reparo corrige a deriva que a regeneração incremental deixa. Um segundo reparo seguido não faz commit.

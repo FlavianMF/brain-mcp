@@ -10,6 +10,7 @@ import {
 	protectedResourceRootResponse,
 	withRootProtectedResource,
 } from "./poppy";
+import { handleRepair } from "./repair";
 import { handleWebhook } from "./sync";
 import { registerVaultTools } from "./tools";
 import type { Props } from "./utils";
@@ -35,12 +36,15 @@ const apiHandler = {
 	},
 } satisfies ExportedHandler<Env>;
 
-// Rotas fora do OAuth/MCP: webhook do GitHub, health check e as telas de login.
+// Rotas fora do OAuth/MCP: webhook do GitHub, reparo dos manifests (token próprio), health check e as telas de login.
 const defaultHandler = {
 	async fetch(request: Request, bindings: Env, ctx: ExecutionContext) {
 		const url = new URL(request.url);
 		if (url.pathname === "/webhook/github" && request.method === "POST") {
 			return handleWebhook(request, bindings, ctx);
+		}
+		if (url.pathname === "/repair/manifests" && request.method === "POST") {
+			return handleRepair(request, bindings);
 		}
 		if (url.pathname === "/health") return new Response("ok");
 		if (url.pathname === "/.well-known/poppy.json" && (request.method === "GET" || request.method === "HEAD")) {
