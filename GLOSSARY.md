@@ -60,3 +60,7 @@ Recálculo dos shards e do `INDEX.md` a partir das notas que mudaram. A regenera
 ## Push externo
 
 Push no vault que o `create_note` não fez, como um commit manual ou do pipeline local. Só o push externo dispara a regeneração com efeito.
+
+## Reparo
+
+Regeneração completa de um tipo (ou de todos) a partir do catálogo do R2, pela rota `POST /repair/manifests`. O reparo corrige a deriva que a regeneração incremental deixa. Um segundo reparo seguido não faz commit.

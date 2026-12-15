@@ -213,6 +213,19 @@ Os tickets em `fase-3/tickets/` guardam o raciocínio de cada decisão.
 - O `bulk-sync --repair-manifests` sobe o R2 e chama a rota, tipo por tipo, com `REPAIR_URL` e `REPAIR_TOKEN`. Sem a flag, nada muda.
 - Depois do aceite da Fase 4, um commit atualiza o `escopo` deste repo.
 
+Status do PR 1: código feito em 2026-12-15 (`feat/manifest-regeneration`). Falta o deploy e o aceite da fase 4. O commit do `escopo` fica para depois do aceite.
+
+Decisões da implementação:
+
+- O `customMetadata` ganha `provenance` e `seen_in`. As linhas do manifest têm essas duas colunas, e o reparo só as recompõe a partir do R2. O `bulk-sync` regrava os objetos antigos.
+- O limite de 8 arquivos conta só os caminhos no escopo do manifest. Um push com `00_Inbox/inbox.md` e 8 notas ainda regenera.
+- O payload cai para o `compare` com `commits` ausente ou vazio, commit sem as listas `added/modified/removed` ou 20 commits ou mais. O último commit que toca um caminho decide.
+- A primeira tentativa lê e comita sobre o `after` do payload e não gasta chamada de `head`. O retry lê o head.
+- Tipo fora do `INDEX.md` lê `by_type/<tipo>.md` antes de gravar, para não sobrescrever um shard solto.
+- Sem `INDEX.md`, o webhook não regenera. O reparo também exige o arquivo.
+- A rota de reparo devolve 503 com `status: skipped` se o orçamento ou o retry falhar. O `bulk-sync` continua nos outros tipos e sai com código 1.
+- O `bulk-sync --repair-manifests` repara a união dos tipos das notas locais com os tipos do `INDEX.md` local, para o tipo que perdeu todas as notas perder o shard.
+
 #### PR 2: vault (governança e scripts)
 
 - O `vault_sync.py` para de gravar manifests e chama o `rebuild_search_index` direto, depois do `git pull` e do próprio commit. O `--check` só avisa e nunca falha o sync.

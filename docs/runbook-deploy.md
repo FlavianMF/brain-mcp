@@ -124,9 +124,13 @@ openssl rand -hex 32 | npx wrangler secret put COOKIE_ENCRYPTION_KEY
 S=$(openssl rand -hex 32)
 printf '%s' "$S" | npx wrangler secret put GITHUB_WEBHOOK_SECRET
 echo "$S"
+R=$(openssl rand -hex 32)
+printf '%s' "$R" | npx wrangler secret put REPAIR_TOKEN
+echo "$R"
 ```
 
-Copie o valor impresso pelo último `echo`. Você o cola no webhook (passo 10) e depois limpa o terminal.
+O `REPAIR_TOKEN` protege a rota `POST /repair/manifests` (ver "Reparar os manifests"). Guarde o valor no ambiente em que você roda o `bulk-sync`.
+Copie o valor impresso pelo primeiro `echo`. Você o cola no webhook (passo 10) e depois limpa o terminal.
 O `wrangler` não mostra valores salvos. Se você perder o secret do webhook, gere outro e grave nos dois lugares.
 
 Confira os nomes gravados:
@@ -135,7 +139,7 @@ Confira os nomes gravados:
 npx wrangler secret list
 ```
 
-A lista deve ter cinco nomes: `COOKIE_ENCRYPTION_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET` e `VAULT_GITHUB_TOKEN`.
+A lista deve ter seis nomes: `COOKIE_ENCRYPTION_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET`, `REPAIR_TOKEN` e `VAULT_GITHUB_TOKEN`.
 
 ## Passo 8: configurar `MCP_RESOURCE` e fazer o deploy
 
@@ -294,6 +298,22 @@ A nota ganha a seção `### [AAAA-MM-DD] Atualização` e o `log.md` ganha uma l
 
 **Limpeza:** o MCP não apaga nada. Remova a linha de teste do `inbox.md` e a seção de teste da nota no vault local. Faça `git pull` antes, porque o MCP criou commits no remoto.
 
+## Reparar os manifests
+
+O webhook regenera `00_META/manifests/` depois de cada push externo, mas só com até 8 notas no escopo do manifest. Acima disso, o webhook avisa no log e a deriva fica.
+Para corrigir a deriva, rode o reparo. O reparo sobe o R2 e depois chama `POST /repair/manifests`, um tipo por chamada.
+
+```bash
+export REPAIR_URL=https://brain-mcp.flavianmelquiades.workers.dev/repair/manifests
+export REPAIR_TOKEN=<o valor do secret REPAIR_TOKEN>
+npm run bulk-sync -- ~/obsidian_vault --prune --repair-manifests
+```
+
+- A rota exige `Authorization: Bearer <REPAIR_TOKEN>`. Sem o secret configurado, a rota recusa tudo.
+- `?type=<tipo>` limita o reparo a um tipo. Sem o parâmetro, a rota repara todos os tipos numa chamada só e pode estourar o CPU do plano gratuito.
+- O reparo comita só se o resultado difere do `master`. Um segundo reparo seguido não gera commit.
+- O reparo lê o `customMetadata` do R2. Notas gravadas antes da fase 3 não têm `provenance` nem `seen_in` no R2. O `bulk-sync` regrava esses campos antes da chamada.
+
 ## Privacidade
 
 O texto das 952 notas passa pelo R2, pelo AI Search e pelo cliente de IA conectado.
@@ -328,7 +348,8 @@ gh repo view FlavianMF/obisidian_vault --json visibility --jq .visibility    # P
 
 ### Limites e cuidados
 
-- **Sincronização:** cada push copia até 20 arquivos, por causa do teto de subrequests do plano gratuito. Um push maior avisa no log. Nesse caso, rode o `bulk-sync`. Faça o mesmo para uma branch nova.
+- **Sincronização:** cada push copia até 20 arquivos ao R2, por causa do teto de subrequests do plano gratuito. Um push maior avisa no log. Nesse caso, rode o `bulk-sync`. Faça o mesmo para uma branch nova.
+- **Regeneração dos manifests:** o webhook regenera só com até 8 notas no escopo do manifest e gasta no máximo 50 chamadas ao GitHub, com retry dentro desse orçamento. Acima disso, rode o reparo.
 - **Atraso de índice:** o AI Search reindexa o bucket sozinho. Se precisar do índice na hora, use **Sync** no painel. O `read_note` lê o R2 ou o GitHub e não depende do índice.
 - **Excluídos do índice:** `index.md`, `copilot/`, `evaluator-bin/`, `90_Assets/`, `00_META/skills/`, `00_META/manifests/`, `.obsidian/` e os rascunhos `00_Inbox/<8 hex>-*.md` do `sb`.
 - **Exclusão nova:** o webhook não apaga do R2 um arquivo que já estava lá. Depois do deploy, rode `bulk-sync --prune --dry-run`, confira a lista e rode de novo sem `--dry-run`.
