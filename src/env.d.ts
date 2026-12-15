@@ -40,4 +40,6 @@ interface Env {
 	COOKIE_ENCRYPTION_KEY: string;
 	VAULT_GITHUB_TOKEN: string;
 	GITHUB_WEBHOOK_SECRET: string;
+	/** Token da rota `POST /repair/manifests`. Sem ele, a rota recusa todo pedido. */
+	REPAIR_TOKEN: string;
 }

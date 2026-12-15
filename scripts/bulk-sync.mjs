@@ -3,17 +3,20 @@
 //
 // Uso:
 //   R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=brain-vault \
-//   node scripts/bulk-sync.mjs /caminho/do/vault [--prune] [--dry-run]
+//   node scripts/bulk-sync.mjs /caminho/do/vault [--prune] [--dry-run] [--repair-manifests]
 //
-// --prune   remove do bucket as notas que não existem mais no vault local
-// --dry-run só mostra o que faria
+// --prune             remove do bucket as notas que não existem mais no vault local
+// --dry-run           só mostra o que faria
+// --repair-manifests  depois de subir o R2, pede ao Worker que regenere os manifests, um tipo por chamada.
+//                     Exige REPAIR_URL (https://<worker>/repair/manifests) e REPAIR_TOKEN.
 //
 // Variável opcional VAULT_COMMIT: o commit do vault que a carga reflete (vai no customMetadata).
 //
 // As credenciais R2 vêm de: painel Cloudflare > R2 > Manage API tokens (permissão Object Read & Write).
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { catalogMetadata } from "../src/catalog.ts"; // Node 22 apaga os tipos. O arquivo não tem imports.
+import { catalogMetadata, catalogRow } from "../src/catalog.ts"; // Node 22 apaga os tipos. O arquivo não tem imports.
+import { repairAll, typesFromIndex } from "./repair-client.mjs";
 import {
 	DeleteObjectsCommand,
 	ListObjectsV2Command,
@@ -32,11 +35,13 @@ const args = process.argv.slice(2);
 const root = args.find((a) => !a.startsWith("--"));
 const prune = args.includes("--prune");
 const dry = args.includes("--dry-run");
+const repair = args.includes("--repair-manifests");
 if (!root) {
-	console.error("Uso: node scripts/bulk-sync.mjs /caminho/do/vault [--prune] [--dry-run]");
+	console.error("Uso: node scripts/bulk-sync.mjs /caminho/do/vault [--prune] [--dry-run] [--repair-manifests]");
 	process.exit(1);
 }
-for (const v of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"]) {
+const required = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", ...(repair && !dry ? ["REPAIR_URL", "REPAIR_TOKEN"] : [])];
+for (const v of required) {
 	if (!process.env[v]) {
 		console.error(`Faltando variável de ambiente: ${v}`);
 		process.exit(1);
@@ -62,6 +67,9 @@ async function* walk(dir) {
 	}
 }
 
+// MANTENHA IGUAL a src/vault.ts (inManifestScope): o manifest não cobre 00_Inbox/.
+const inManifestScope = (p) => !p.startsWith("00_Inbox/");
+const types = new Set(); // tipos das notas locais no escopo do manifest, para o reparo
 const commit = process.env.VAULT_COMMIT ?? ""; // opcional: o commit do vault que a carga reflete
 const local = new Set();
 const files = [];
@@ -116,6 +124,23 @@ if (prune) {
 					Delete: { Objects: stale.slice(i, i + 1000).map((Key) => ({ Key })) },
 				}),
 			);
+		}
+	}
+}
+
+if (repair) {
+	if (dry) {
+		console.log("(dry-run) --repair-manifests não chama a rota.");
+	} else {
+		// Tipos que só o INDEX local conhece (todas as notas saíram) também precisam do reparo para perder o shard.
+		const indexPath = join(root, "00_META/manifests/INDEX.md");
+		const indexText = await readFile(indexPath, "utf8").catch(() => "");
+		const all = [...new Set([...types, ...typesFromIndex(indexText)])].sort();
+		console.log(`reparando manifests: ${all.length} tipos`);
+		const { failed } = await repairAll({ url: process.env.REPAIR_URL, token: process.env.REPAIR_TOKEN, types: all });
+		if (failed.length) {
+			console.error(`reparo falhou em: ${failed.join(", ")}`);
+			process.exit(1);
 		}
 	}
 }

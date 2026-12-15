@@ -16,6 +16,7 @@ interface __BaseEnv_Env {
 	COOKIE_ENCRYPTION_KEY: string;
 	VAULT_GITHUB_TOKEN: string;
 	GITHUB_WEBHOOK_SECRET: string;
+	REPAIR_TOKEN: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -28,7 +29,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "MCP_RESOURCE" | "VAULT_REPO" | "VAULT_BRANCH" | "ALLOWED_GITHUB_USERS" | "AI_SEARCH_INSTANCE" | "TIMEZONE" | "GITHUB_CLIENT_ID" | "GITHUB_CLIENT_SECRET" | "COOKIE_ENCRYPTION_KEY" | "VAULT_GITHUB_TOKEN" | "GITHUB_WEBHOOK_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "MCP_RESOURCE" | "VAULT_REPO" | "VAULT_BRANCH" | "ALLOWED_GITHUB_USERS" | "AI_SEARCH_INSTANCE" | "TIMEZONE" | "GITHUB_CLIENT_ID" | "GITHUB_CLIENT_SECRET" | "COOKIE_ENCRYPTION_KEY" | "VAULT_GITHUB_TOKEN" | "GITHUB_WEBHOOK_SECRET" | "REPAIR_TOKEN">> {}
 }
 declare module "*.txt" {
 	const value: string;
