@@ -64,3 +64,27 @@ Push no vault que o `create_note` não fez, como um commit manual ou do pipeline
 ## Reparo
 
 Regeneração completa de um tipo (ou de todos) a partir do catálogo do R2, pela rota `POST /repair/manifests`. O reparo corrige a deriva que a regeneração incremental deixa. Um segundo reparo seguido não faz commit.
+
+## Edição de manutenção
+
+Mudança no corpo ou no frontmatter de uma nota `active` que não altera nenhum fato. Cobre link, `## Conexões`, `aliases` e erro de digitação. Ela difere de uma Atualização.
+
+## Atualização
+
+Seção `### [AAAA-MM-DD] Atualização` no fim de uma nota perene. Traz um fato novo e a fonte dele. Um fato novo nunca entra por Edição de manutenção.
+
+## Link pendente
+
+Link `[[Alvo]]` cujo alvo não tem nota no vault. O `create_note` rejeita o link pendente em nota nova. O `sb doctor` marca o link pendente como ERROR em nota criada há até 7 dias. Em nota mais velha, só o avisa.
+
+## Conexão
+
+Item de `## Conexões` no molde `- [[Alvo]]: por que se relaciona`. O texto depois de `:` é o contexto da relação.
+
+## Alias
+
+Nome alternativo de uma nota, no campo `aliases` do frontmatter. O alias não resolve um link: `[[Alias]]` continua pendente. Ele serve ao autocompletar e à reescrita para `[[Stem|Alias]]`.
+
+## Backfill de conexões
+
+Passo que escreve o contexto dos itens de `## Conexões` sem texto, em lotes e com revisão humana. O item sem contexto achado fica pendente. O link nunca sai.
