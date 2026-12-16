@@ -40,7 +40,7 @@ O mapa não implementa nada. O código e a edição do vault ficam para PRs à p
 
 <!-- vazio: o mapa não tem mais névoa nem ticket aberto -->
 
-- Próximo passo, fora do mapa: uma sessão de síntese escreve a Fase 6 na Parte C de `../03-create-note-spec.md` e o texto de governança (`CLAUDE.md`, `SKILL.md`, `escopo` do repo). Validação de âncoras `[[Nota#Seção]]` fica adiada: nenhuma nota usa `#` hoje.
+- Feito em 2026-12-16: a Fase 6 e o texto de governança estão na Parte C de `../03-create-note-spec.md`. A seção "Pontos de atenção da síntese" lista 11 itens para o usuário confirmar. Validação de âncoras `[[Nota#Seção]]` fica adiada: nenhuma nota usa `#` hoje.
 
 ## Out of scope
 

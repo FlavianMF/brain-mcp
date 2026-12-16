@@ -45,7 +45,7 @@ Cada tipo de dado tem uma fonte única:
 1. O MCP expõe a ferramenta `create_note`. O fluxo de autoria (intenção, PRD, RFC, plano, conclusão, playbook) fica no `vault_rules`.
 2. `create_note` escreve em `20_Permanent_Notes/`, `10_Literature_Notes/`, `30_MOCs/` e `40_Projects/`. Nunca escreve em `00_Inbox/`.
 3. Um commit atômico leva a nota, a linha no MOC, a linha no `log.md` e o shard do manifest.
-4. As travas síncronas substituem o portão humano: schema, segredo, MOC, caminho existente e duplicata.
+4. As travas síncronas substituem o portão humano: schema, segredo, MOC, caminho existente e duplicata. A Fase 6 acrescenta link, conexão e alias.
 5. O Worker é o único gravador de `00_META/manifests/*.md`.
 6. O Worker não chama LLM. A promoção de `confidence` continua no `sb garden` (mapa antigo, ticket 05).
 
@@ -90,9 +90,15 @@ O erro é um objeto `{ code, message, details }`. O agente decide o próximo pas
 | `secret_detected` | varredura de segredo | regra e linha, sem o valor |
 | `moc_not_found` | o MOC não existe | caminho testado |
 | `exists` | o caminho já existe | caminho |
-| `duplicate` | o AI Search achou nota parecida acima do limiar | até 3 caminhos com score |
+| `duplicate` | o AI Search achou nota parecida acima do limiar | até 3 `candidates` com caminho, score e (Fase 6) `link: "[[Stem]]"` |
 | `idempotency_conflict` | mesma `idempotency_key` com conteúdo diferente | caminho original |
 | `conflict` | o ref mudou 3 vezes seguidas | — |
+| `invalid_links` (Fase 6) | link do corpo com forma proibida | `details.items`: cada link com o motivo (`literal`, `vazio`, `caractere`, `caminho`, `auto-link`, `muitos_links`) |
+| `invalid_connections` (Fase 6) | item de `## Conexões` com formato, contexto ou mínimo errado | `details.items`: o item com o problema |
+| `unresolved_links` (Fase 6) | alvo de link sem nota no vault | `details.targets`: por alvo, até 3 sugestões `{ path, link: "[[Stem]]", score }` |
+| `invalid_aliases` (Fase 6) | alias com formato errado, igual ao stem da própria nota ou em colisão com um stem | `details.items`: o alias com o motivo |
+
+Os quatro códigos da Fase 6 ainda não existem no código. A seção "Validação de links e aliases" fixa o contrato.
 
 ### Regras do frontmatter
 
@@ -103,6 +109,8 @@ O erro é um objeto `{ code, message, details }`. O agente decide o próximo pas
 - `status` deve ser `active` ou ausente.
 - Os campos de projeto (`fase`, `prioridade`, `proximo_passo`, `bloqueio`) valem só com `type: project`.
   `prioridade` aceita `P1`, `P2` ou `P3`. `proximo_passo` e `bloqueio` aceitam até 200 caracteres.
+- `aliases` (Fase 6) é opcional, em qualquer tipo de nota. Use uma lista em uma linha: `aliases: [Primeiro, Segundo]`.
+  Cada item tem de 2 a 80 caracteres, sem vírgula, sem `[ ] | # ^` e sem quebra de linha. A nota aceita até 5 itens.
 
 ### Nome do arquivo
 
@@ -123,6 +131,60 @@ O nome do arquivo é `<folder>/<título sanitizado>.md`.
 
 A linha do `log.md` segue a regra 8 do vault:
 `## [AAAA-MM-DD HH:MM] organizacao | Criação via MCP em <caminho>`.
+
+### Validação de links e aliases (Fase 6)
+
+Status: contrato decidido em 2026-12-16 e ainda não implementado. O raciocínio está em `qualidade-wikilinks/tickets/03-grilling-validacao-no-create-note.md` e `04-grilling-aliases.md`.
+O `create_note` valida os links do corpo, `## Conexões` e os `aliases`. O `append_to_note` valida só os links do `fact`.
+
+#### Resolução do alvo
+
+- O Worker deduplica os alvos. O limite é 40 por chamada. Acima disso, `invalid_links` devolve o motivo `muitos_links`.
+- Para cada alvo, o Worker roda `R2.head` em `<pasta>/<stem>.md` nas pastas do vault. Ele roda no máximo 4 `R2.head` ao mesmo tempo.
+- Cada miss confirma com `deps.read` no `head` do GitHub, para cobrir o atraso do espelho R2. O limite é 5 confirmações por chamada.
+- O alvo resolve só pelo stem do arquivo. `[[Alias]]` continua pendente, como no Obsidian.
+- A busca (`deps.search`) só sugere alvos. Ela não prova que o alvo existe.
+- Não existe `allow_unresolved`. O agente cria o alvo antes ou troca o link por texto. O `sb garden` põe o link de volta depois.
+
+#### Regras de link em nota nova
+
+O Worker rejeita estas formas, exceto dentro de código (bloco ou inline):
+
+- `[[...]]` e `[[]]`.
+- Alvo com `^ : %% [ ]` no nome, fora das formas `#` e `^id`.
+- Link com caminho, como `[[pasta/Nota]]`.
+- Auto-link: o link da nota para ela mesma.
+
+O Worker aceita `[[Nota#Seção]]`, `[[Nota#^id]]` e `[[Nota|texto]]`. Ele valida só o stem. A validação da âncora fica adiada.
+
+#### Conexões
+
+- Cada item de `## Conexões` segue `- [[Alvo]]: por que se relaciona`. Não existe o campo `connections`.
+- A nota em `20_Permanent_Notes`, `10_Literature_Notes` ou `40_Projects` precisa de pelo menos 1 alvo distinto e existente em `## Conexões`.
+- O MOC fica isento do mínimo, mas o Worker confere cada link dele. Um link para o MOC é aceito e não conta para o mínimo.
+- O contexto tem pelo menos 3 palavras e traz palavras além do título do alvo. A checagem é determinista, sem LLM.
+- O `sb doctor` e o backfill medem a qualidade do contexto. O Worker não a mede.
+
+#### Aliases
+
+- O `create_note` checa o formato no `checkInput`. Ele recusa o alias igual ao stem da própria nota.
+- A colisão com stem roda no passo dos links, por `R2.head` em `<pasta>/<alias>.md`.
+- O Worker não checa colisão com título ou alias de outra nota, porque o catálogo não os carrega. O `sb doctor` faz essa checagem.
+- O título da própria nota é um alias válido quando difere do stem.
+- Nenhum alias vai para o catálogo do R2, para os shards ou para a busca. Reabra a decisão se um leitor de alias aparecer.
+
+#### Ordem das checagens no `createNote`
+
+1. `checkInput`, sem rede: `invalid_input`, `invalid_frontmatter`, `invalid_links`, `invalid_connections` e o formato de `invalid_aliases`.
+2. Segredo, idempotência, `exists` e `moc_not_found`, como hoje. O replay de idempotência volta neste passo e não roda os passos 3 e 4.
+3. Na primeira tentativa do laço, uma vez: `unresolved_links` e a colisão de `invalid_aliases`.
+4. Por último, a trava `duplicate`.
+
+No passo 3, o Worker chama `deps.search` uma vez por alvo quebrado, no máximo 3 alvos por chamada.
+
+#### `append_to_note`
+
+O `fact` passa por `invalid_links` e `unresolved_links`, com as mesmas regras de link. Ele não passa pelo mínimo nem por `invalid_connections`.
 
 ### Catálogo no R2
 
@@ -162,6 +224,7 @@ Cada fase é um PR mesclável. Uma regra de governança muda só na fase que a t
 - Deduplicação do inbox e das notas de projeto, conforme `tickets/02-consolidacao-indices.md`.
 - Arquivo dos órfãos em `00_Inbox/Archive/`: `directives.json`, `Untitled.base` e os 16 rascunhos `<uuid>-*.md`.
 - Nova regra 1 do `CLAUDE.md` do vault: o corpo é imutável, e o pipeline só edita `status`, `supersedes`, `confidence` e `verified`, com linha no `log.md`.
+  A Fase 6 revisa esta regra: ela acrescenta `aliases` e a Edição de manutenção. O texto da Fase 6 vence.
 - `META.md` com `status: superseded`. A seção de schema do `SKILL.md` vira ponteiro para `Frontmatter-Schema.md`.
 - Docs do brain-mcp: "Limites e cuidados" do `deploy.md` vai para "Armadilhas" do `runbook-deploy.md`.
   `escopo.md` e `plano.md` cedem lugar a esta spec. A remoção dos três arquivos exige confirmação explícita do usuário.
@@ -286,3 +349,267 @@ Resultado da hipótese (2026-12-16, versão `2977b883`, protótipo na branch `pr
 O custo fixo domina (HMAC, parse do payload, base64 e R2). Nenhuma troca de transporte chega a 10 ms.
 
 Decisão: a regeneração sai do Worker e roda num daemon Rust no Poco X3. O mapa fica em `docs/wayfinder/regeneracao-poco/map.md`.
+
+### Fase 6: qualidade dos wikilinks
+
+Esta fase entrega em cinco PRs, um no `brain-mcp` e quatro no vault, nesta ordem. Cada passo só entra quando o anterior é verdade.
+O mapa `qualidade-wikilinks/map.md` e os oito tickets em `qualidade-wikilinks/tickets/` guardam o raciocínio de cada decisão. Se esta seção divergir de um ticket, o ticket vence.
+A Fase 5 (regeneração no Poco X3) tem mapa próprio e não bloqueia esta fase.
+
+Status: especificada em 2026-12-16. Nenhum PR aberto.
+
+#### Problema medido (2026-12-16)
+
+- O `create_note` não valida nenhum `[[...]]` do corpo.
+- `20_Permanent_Notes/` tem 783 itens `- [[X]]` sem contexto em 601 notas. Só 8 itens têm contexto. O número 697 do mapa envelheceu.
+- Nenhuma nota usa `aliases:`. O vault tem 1041 notas e nenhum link quebrado real.
+- O `sb doctor` aponta 1 ERROR (`00_Inbox/inbox.md` sem frontmatter) e 1 `[[...]]` literal em `40_Projects/brain-mcp.md`. O ERROR faz o `sb garden` abortar.
+
+#### Ordem de entrega
+
+| # | Repo e PR | Conteúdo | Por que nesta posição |
+|---|---|---|---|
+| 1 | vault, PR 1 | Frontmatter em `00_Inbox/inbox.md` e o `[[...]]` literal de `40_Projects/brain-mcp.md`. | Sem isso, o `sb garden` aborta no ERROR do `sb doctor`. |
+| 2 | vault, PR 2 | As seis checagens novas do `sb doctor` e a linha `aliases` em `Frontmatter-Schema.md`. | Os ERROR novos só nascem verdes depois do PR 1. |
+| 3 | `brain-mcp`, PR | Validação do `create_note` e do `append_to_note`, e o campo `aliases`. | O servidor passa a recusar o link ruim antes da regra mandar. |
+| 4 | vault, PR 3 | Regras 1 e 7 do `CLAUDE.md`, `Agent-Instruction.md` e Behavior 2b do `SKILL.md`. | O texto só vale depois que o servidor recusa o link ruim. |
+| 5 | vault, PR 4 | O modo `--backfill-connections` do `sb garden`. Depois, os lotes como commits. | O backfill começa só com o `doctor` sem ERROR e a regra nova em vigor. |
+
+Total: 4 PRs no vault e 1 PR no `brain-mcp`. O `~/projetos/llm/router` não muda, porque o `llm-batch` já existe.
+
+#### Vault, PR 1: limpeza
+
+- Adicione frontmatter a `00_Inbox/inbox.md`, com `type: inbox`, o tipo que o `Frontmatter-Schema.md` fixa para `00_Inbox/`.
+- Troque o `[[...]]` literal de `40_Projects/brain-mcp.md` por texto em código inline.
+- O `capture_inbox` anexa ao fim do arquivo e não lê o topo. O frontmatter não o afeta.
+- Aceite: `sb doctor` sai com 0 ERROR.
+
+#### Vault, PR 2: checagens do `sb doctor`
+
+| Checagem | Severidade | Escopo |
+|---|---|---|
+| `literal-placeholder` | ERROR | Vault inteiro. |
+| `unresolved-link` | ERROR em nota criada há até 7 dias. WARN em nota mais velha. | Vault inteiro. A idade vem do campo `created`. |
+| `bare-connection` | WARN | Um achado por nota, com a contagem de itens sem contexto. Sem `--strict`. |
+| `orphan-note` | WARN | Vault inteiro, sem prazo de carência. |
+| `alias-collision` | ERROR | Vault inteiro. |
+| `alias-format` | WARN | Vault inteiro. |
+
+- O `unresolved-link` já existe como WARN em `sb.py`. A mudança é só a severidade por idade da nota.
+- O `bare-connection` e as checagens `alias-*` seguem as regras da Parte B para `## Conexões` e `aliases`.
+- O `duplicate-title` continua WARN. O `alias-collision` não conta duas vezes os 3 pares de títulos repetidos.
+- O `sb status` não muda e o `status_alerts` não ganha tag nova. O aborto do `sb garden` em ERROR (`aborted-errors`) já serve de alerta.
+- Acrescente a linha `aliases` à tabela de `Frontmatter-Schema.md`. O teste de paridade do `brain-mcp` lê essa tabela.
+- Aceite: casos 7 a 10.
+
+#### `brain-mcp`, PR: validação e `aliases`
+
+- `src/create-note.ts`: os quatro códigos novos em `ErrorCode`, as checagens da Parte B na ordem fixada e o campo `link` em `duplicate.candidates`.
+- `CreateNoteDeps`: uma dependência nova para o `R2.head`. O `src/create-note-env.ts` a liga ao bucket.
+- `src/schema.ts`: `aliases` no `createNoteFrontmatter` e no `FIELD_ORDER`. O `noteFrontmatter` de nota existente já aceita o campo.
+- `append_to_note`: `invalid_links` e `unresolved_links` no `fact`.
+- `src/tools.ts`: as descrições de `create_note` e `append_to_note` listam os erros novos. A dica "Use [[links]] na primeira ocorrência" passa a dizer que o alvo precisa existir.
+- `AGENTS.md`: a linha de `create_note` cita a validação de links.
+- Testes: casos 1 a 6 e o teste de orçamento.
+- O PR não faz deploy.
+
+#### Deploy do Worker
+
+AVISO: `npx wrangler deploy` publica em produção. Peça confirmação antes. Sem confirmação, a produção continua na versão `99f35a1f`.
+
+- O deploy não espera o mapa `regeneracao-poco`. A produção roda a versão `99f35a1f` com 24 a 26 ms de CPU, por causa da regeneração.
+- A validação soma menos de 1 ms por chamada do `create_note`. O aceite mede só esse custo extra.
+- O deploy precisa estar feito antes de mesclar o PR 3 do vault. O `vault_rules` lê o `CLAUDE.md` do GitHub a cada chamada, então o texto novo vale para os agentes remotos assim que o PR entra.
+
+#### Vault, PR 3: governança
+
+Este PR aplica o texto da seção "Texto de governança" a três arquivos: `CLAUDE.md`, `00_META/Agent-Instruction.md` e `00_META/skills/second-brain-sync/SKILL.md`.
+Mescle depois do deploy do Worker.
+
+#### Vault, PR 4: modo de backfill
+
+O `sb garden --backfill-connections` é um modo novo do `sb garden`. Ele reaproveita `snapshot`, `--limit`, o dry run por padrão e o aborto em ERROR.
+
+- Cada execução edita no máximo 25 notas, cerca de 30 itens. A execução seguinte continua nas notas que ainda têm item sem contexto. Cerca de 24 lotes cobrem as 601 notas.
+- O `llm-batch` recebe só o corpo da nota de origem e o corpo da nota alvo. Ele usa o perfil `coder7b`, um job por vez.
+- A saída é uma frase no molde `- [[Alvo]]: por que se relaciona`, com no máximo 20 palavras, em STE-80. O texto não traz fato fora das duas notas.
+- O dry run grava um arquivo de diff por lote, com a linha antiga, a linha nova e o alvo. Ele não escreve nada no vault.
+- O `--apply` exige uma lista de notas aprovadas, por `--notes <lista>` ou por arquivo de revisão. Sem a lista, o backfill recusa.
+- A prova da Edição de manutenção vale: fora de `## Conexões`, o corpo sem a sintaxe de link fica idêntico ao original. Se a checagem falhar, o modo restaura o `snapshot` e não grava.
+- Se o LLM não acha contexto, o item continua sem contexto e entra numa lista de pendentes. O backfill nunca remove o link e nunca escreve contexto genérico.
+- O `bare-connection` continua WARN até o usuário tratar o pendente. Remover link é decisão do usuário, item a item.
+- Aceite: casos 11 e 12.
+
+#### Lotes do backfill
+
+Cada lote de 25 notas vira um commit na branch de trabalho do backfill, sem PR:
+
+1. Rode o dry run e revise o arquivo de diff do lote.
+2. Rode `sb garden --backfill-connections --apply --notes <lista aprovada>`.
+3. Confira que o `sb doctor` não tem ERROR novo.
+4. Faça 1 commit `chore(vault): backfill de conexões (lote N)`.
+
+O corpo do commit traz a contagem de `bare-connection` antes e depois, e a saída do `sb doctor`.
+O `verified` e o `provenance` não mudam. O registro vai no `log.md`: uma entrada `## [AAAA-MM-DD HH:MM] organizacao | Manutenção em <caminho>`, com a linha `- Manutenção: <classe>`.
+
+#### Teste de orçamento
+
+O teste do `create_note` conta as chamadas no caso comum: todos os alvos resolvem pelo `R2.head`. O teste bloqueia o CI do `brain-mcp`.
+
+- O teste roda a mesma nota duas vezes: sem links e com `L` alvos. Ele usa dependências falsas que contam cada chamada.
+- Limite de `fetch`: a diferença em chamadas `fetch` e `deps.read` entre as duas execuções é 0.
+- Limite de `R2.head`: no máximo `L × P` chamadas, com `P` o número de pastas testadas por alvo (de 4 a 11).
+- O vault real tem mediana de 1 alvo por nota e máximo de 35. Use `L = 1` e `L = 35` nos dois casos do teste.
+
+O benchmark do validador não bloqueia o CI. Ele mede o CPU do validador sobre um corpo típico e avisa acima de 1 ms, porque o tempo varia entre máquinas.
+
+#### Casos de aceite
+
+A Fase 6 está pronta quando estes 12 casos passam:
+
+| # | Caso | Passa em |
+|---|---|---|
+| 1 | O `create_note` recusa link quebrado: `unresolved_links`, com até 3 sugestões por alvo. | `brain-mcp`, PR |
+| 2 | O `create_note` recusa `[[...]]` literal: `invalid_links`. | `brain-mcp`, PR |
+| 3 | O `create_note` recusa nota sem conexão com contexto: `invalid_connections`. O MOC fica isento. | `brain-mcp`, PR |
+| 4 | O `create_note` recusa alias inválido ou em colisão: `invalid_aliases`. | `brain-mcp`, PR |
+| 5 | O replay de idempotência volta antes da validação de rede, sem `R2.head` e sem busca. | `brain-mcp`, PR |
+| 6 | O `append_to_note` recusa link quebrado no `fact`. | `brain-mcp`, PR |
+| 7 | O `sb doctor` marca `[[...]]` literal como ERROR. | vault, PR 2 |
+| 8 | O `sb doctor` marca link pendente de nota nova como ERROR e o de nota antiga como WARN. Teste com `created` de 7 e de 8 dias atrás. | vault, PR 2 |
+| 9 | O `sb doctor` reporta `bare-connection` por nota. | vault, PR 2 |
+| 10 | O `sb doctor` marca `alias-collision` como ERROR. | vault, PR 2 |
+| 11 | O dry run do backfill não escreve nada, e o `--apply` sem lista aprovada recusa. | vault, PR 4 |
+| 12 | Um lote revisado gera 1 commit com a contagem antes e depois, e o `sb doctor` sem ERROR novo. | primeiro lote |
+
+Aceite final: o `sb doctor` não tem ERROR, e o `bare-connection` lista só os itens pendentes.
+
+#### Fora da Fase 6
+
+- Gravar o título da nota como `aliases` nas cerca de 380 notas aptas. O ganho é só o autocompletar, e o `create_note` não resolve alias. Reabra se um leitor de alias aparecer.
+- Validar a âncora de `[[Nota#Seção]]`. Nenhuma nota usa `#` hoje.
+- Propagar alias para o catálogo, os shards ou a busca.
+- O daemon de regeneração (mapa `regeneracao-poco`), `index.sqlite`, `note_edges` e LLM dentro do Worker.
+- Reescrever notas inteiras com LLM sem revisão.
+
+#### Texto de governança
+
+Este texto está pronto para o vault PR 3. Esta spec não o aplica. Ninguém edita o vault nem `20_Permanent_Notes/` a partir daqui.
+As regras 1 e 7 vêm do ticket `qualidade-wikilinks/tickets/02-grilling-regra-do-claude-md.md`. Copie sem reescrever.
+
+##### `CLAUDE.md`: regra 1 (substitui a atual)
+
+````markdown
+1. **O corpo de uma nota perene é imutável para fatos.** Nunca reescreva um fato. Para um fato novo, anexe ao fim da nota uma seção `### [AAAA-MM-DD] Atualização` com o fato e a fonte.
+   - **Exceção, a Edição de manutenção:** muda link, `## Conexões`, `aliases` ou erro de digitação, sem alterar nenhum fato. Vale só em nota com `status: active`.
+   - **Quem edita:** o `sb garden` e o backfill editam link, `## Conexões` e `aliases`. O agente de sessão corrige erro de digitação só a pedido do usuário, com o diff mostrado antes. O MCP não edita o corpo.
+   - **Prova:** fora de `## Conexões`, o corpo sem a sintaxe de link (`[[X|Y]]` vira `Y`, `[[X]]` vira `X`) fica idêntico ao original. Dentro de `## Conexões`, só entra o contexto da relação. Se a checagem falhar, restaure o `snapshot` e não grave.
+   - **Registro:** uma linha no `log.md` (`## [AAAA-MM-DD HH:MM] organizacao | Manutenção em <caminho>`, com `- Manutenção: <classe>`) e um commit `chore(vault):`. O campo `verified` não muda.
+   - **Alvo do link:** vem da regra determinista (stem exato, título dobrado, `supersedes`, `aliases`) ou da escolha explícita de um agente de sessão. O link ambíguo vira aviso do `doctor`. A regra não depende de LLM.
+   - O pipeline edita no frontmatter só `status`, `supersedes`, `confidence`, `verified` e `aliases`. Cada edição grava uma linha no `log.md`.
+````
+
+##### `CLAUDE.md`: regra 7 (substitui a atual)
+
+````markdown
+7. **Links:** use `[[Nome da Nota]]` e linke só a primeira ocorrência de cada termo.
+   - Use `[[Nota|texto]]` quando o texto da frase difere do título.
+   - Linke só nota que existe. Nunca escreva `[[...]]` literal fora de bloco de código.
+   - Cada item de `## Conexões` segue `- [[Alvo]]: por que se relaciona`. Em nota nova, o contexto é obrigatório.
+   - Toda nota nova entra em pelo menos um MOC de `30_MOCs/`.
+   - Nota nova não tem link pendente. Em nota antiga, o link pendente é tolerado e o `sb doctor` o avisa. Ao tocar a nota, crie o alvo com conteúdo real ou troque o link por texto. Não crie nota vazia.
+````
+
+##### `CLAUDE.md`: ponteiro do cabeçalho
+
+O cabeçalho do `CLAUDE.md` manda ler as regras de linkagem em `Agent-Instruction.md`. Depois do PR, a regra 7 as fixa. Troque a linha 12 por:
+
+````markdown
+Schema de frontmatter: `00_META/Frontmatter-Schema.md`. Regras de link: regra 7 abaixo. Guia para agentes de outros projetos: `00_META/Agent-Instruction.md`.
+````
+
+##### `00_META/Agent-Instruction.md`: seção de escrita e conectividade
+
+A regra "Linkagem Densa (Inline)" sai e cede à regra 7 do `CLAUDE.md`. Substitua a seção `## 🖇️ Padrões de Escrita e Conectividade` por:
+
+````markdown
+## 🖇️ Padrões de Escrita e Conectividade
+A regra 7 do `CLAUDE.md` fixa os links. Para manter o vault útil para estudo, você **deve** seguir estes padrões:
+1. **Linke só nota que existe.** `search_notes` sugere candidatos, mas só `read_note` prova que a nota existe. Se o alvo não existe, escreva o termo em texto simples. Nunca escreva `[[...]]` literal fora de bloco de código.
+2. **First Mention Rule**: Linke apenas a primeira ocorrência de cada termo por nota. Use `[[Nota|texto]]` quando o texto da frase difere do título.
+3. **Conexões com contexto**: Escreva cada item de `## Conexões` como `- [[Alvo]]: por que se relaciona`. Uma nota nova precisa de pelo menos 1 conexão com contexto e entra em um MOC de `30_MOCs/`.
+4. **Traceability**: Sempre verifique se o conceito que você está descrevendo já existe no vault e conecte-o.
+5. **Aliases**: `aliases` é opcional. Escreva `aliases: [Primeiro, Segundo]` em uma linha, com até 5 itens. `[[Alias]]` não resolve: o link usa o nome do arquivo.
+
+### Erros do `create_note`
+O erro volta como `{ code, message, details }`. Decida o próximo passo pelo `code`:
+
+| `code` | O que fazer |
+|---|---|
+| `invalid_links` | Corrija ou remova cada link de `details.items`. Siga o motivo. |
+| `invalid_connections` | Corrija cada item de `details.items`: formato, contexto ou mínimo de 1 conexão. |
+| `unresolved_links` | Para cada alvo de `details.targets`, use uma sugestão `link`, crie o alvo com conteúdo real ou troque o link por texto. Não crie nota vazia. |
+| `invalid_aliases` | Corrija o alias de `details.items`: formato, igual ao nome da nota ou colisão. |
+| `duplicate` | Leia as notas de `candidates`. Se a nota se justifica, repita com `new_because`. Para linkar um candidato, use o campo `link`. |
+````
+
+##### `00_META/Agent-Instruction.md`: link quebrado em duas linhas
+
+Fora dos tickets, a síntese achou um defeito. O texto do primeiro item da seção `## 🏛️ Estrutura do Vault para Agentes` quebra um link em duas linhas:
+
+````text
+(ver [[Skill - Sincronização de
+  Conhecimento Recursiva]]
+````
+
+O Obsidian não resolve um link que passa de uma linha, e o `sb doctor` não o vê. Junte o link numa linha só: `[[Skill - Sincronização de Conhecimento Recursiva]]`.
+
+##### `SKILL.md`: Behavior 2b
+
+Substitua a seção `### 2b` do `00_META/skills/second-brain-sync/SKILL.md` por:
+
+`````markdown
+### 2b — Ao final da SESSÃO: enfileirar candidatos com `--body-file -`
+
+Agentes de sessão **não editam** `20_Permanent_Notes/` diretamente e **não rodam** `sb sync` nem `vault_sync.py`.
+Uma exceção: o erro de digitação, só a pedido do usuário e com o diff mostrado antes (regra 1 do `CLAUDE.md`).
+A consolidação (`DROP / ABSORB / SUPERSEDE / CREATE`), a promoção de `confidence`, a Edição de manutenção de links e o backfill de `## Conexões` rodam de forma autônoma em segundo plano via `sb consolidate` + Jev + `llm-batch` + `vault_sync.py` e `sb garden`.
+Não corrija link nem `## Conexões` de nota antiga à mão.
+
+1. Se você aprendeu um padrão, decisão ou armadilha reutilizável, **primeiro** rode `sb search --json "<termos>"` para confirmar o que já existe no cofre.
+2. Escreva o corpo do candidato pela regra 7 do `CLAUDE.md`:
+   - Linke só nota que existe. Confirme cada alvo com `sb search --json`. Se o alvo não existe, escreva texto simples.
+   - Nunca escreva `[[...]]` literal fora de bloco de código.
+   - Escreva `## Conexões` com itens `- [[Alvo]]: por que se relaciona`. Inclua pelo menos 1 item com contexto.
+3. Enfileire o candidato com rascunho em stdin via `sb candidate add --body-file -`:
+   ```bash
+   sb candidate add \
+     --kind <trap|pattern|decision|concept> \
+     --title "<título conciso>" \
+     --summary "<resumo em uma frase>" \
+     --body-file - <<'EOF'
+   <corpo da nota; para trap/pattern inclua `## O que NÃO funcionou`>
+   EOF
+   ```
+4. Se a tarefa for de projeto registrado, atualize `sb projects update <slug> --proximo-passo "..."`.
+
+Nada mais é exigido na sessão: `sb consolidate` consome a fila em `queue.jsonl`, decide `drop`/`absorb`/`supersede`/`create`, e chama `vault_sync.py` com as travas determinísticas.
+`````
+
+#### Pontos de atenção da síntese
+
+A síntese achou estas contradições e lacunas entre os tickets, a spec e o código. Nenhuma muda uma decisão. A coluna "Adotado aqui" diz o que esta spec escreveu. Confirme os itens 2 a 5 antes de abrir os PRs.
+
+| # | Ponto | Adotado aqui |
+|---|---|---|
+| 1 | A regra 1 da Fase 0 lista `status`, `supersedes`, `confidence` e `verified`. O ticket 02 acrescenta `aliases` e a Edição de manutenção. | O ticket vence. A Fase 0 ganhou um ponteiro para a Fase 6. |
+| 2 | O ticket 03 diz que o replay de idempotência "volta antes de tudo". A mesma lista põe o `checkInput` no passo 1. O ticket 08 diz "antes da validação". | O replay volta no passo 2, antes dos passos de rede (`unresolved_links` e `duplicate`). O `checkInput` puro continua primeiro, como no código de hoje. O caso 5 testa 0 `R2.head` e 0 busca. |
+| 3 | O ticket 08 não lista `Frontmatter-Schema.md` entre os arquivos do vault. O `AGENTS.md` do `brain-mcp` exige mudar o schema e a tabela juntos. | A linha `aliases` entra no vault PR 2, antes do PR do `brain-mcp`, para o teste de paridade passar. |
+| 4 | O ticket 04 manda o `sb garden` gravar alias de `[[Stem|Texto]]` em 2 ou mais notas (7 candidatos). Nenhum PR do ticket 08 o contém. | Nenhum PR o contém ainda. Proposta: o vault PR 4, junto do backfill, que usa a mesma checagem de alias. Decida antes do PR 4. |
+| 5 | Os tickets 03 e 05 dizem "o mesmo parser" de `## Conexões` para o `create_note` (TypeScript) e o `sb doctor` (Python). O PR 2 do vault entra antes do PR do `brain-mcp`. | Dois códigos não compartilham um parser. Recomendação: um arquivo de casos (linha e veredito) que os dois testes leem. Isso não está nos tickets. |
+| 6 | O ticket 08 diz que os lotes entram "na branch, sem PR". Ele não diz qual branch nem como os lotes chegam à `master` do vault. | A spec escreve "branch de trabalho do backfill". O usuário decide o merge, como manda a regra global de Git. |
+| 7 | O ticket 03 não diz o que ocorre com o sexto miss (limite de 5 confirmações) nem com o quarto alvo quebrado (limite de 3 buscas). Ele também não ordena `invalid_aliases` e `unresolved_links` quando os dois falham. | Lacunas abertas. Sugestão: tratar o sexto miss como não resolvido, listar todos os alvos quebrados com sugestão só nos 3 primeiros e devolver `invalid_aliases` primeiro, porque ele não gasta busca. |
+| 8 | O teste de orçamento cobre só o caso comum. O caminho com miss gasta até 5 `fetch` de confirmação e até 3 buscas. | A spec segue o ticket 08. O limite de 5 e de 3 está no ticket 03 e nenhum teste o prova. |
+| 9 | O mapa e o ticket 05 citam 697 itens `- [[X]]` sem contexto. O ticket 06 mediu 783 itens em 601 notas. | O número do ticket 06 vence. |
+| 10 | O Behavior 2b diz que o agente de sessão não edita `20_Permanent_Notes/`. A regra 1 nova deixa o agente corrigir erro de digitação a pedido do usuário. | O texto do Behavior 2b ganhou a exceção. |
+| 11 | O próximo passo do mapa cita o `escopo` do repo. O arquivo não existe mais em `docs/`. | O PR do `brain-mcp` atualiza o `AGENTS.md` no lugar. |

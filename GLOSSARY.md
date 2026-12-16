@@ -88,3 +88,15 @@ Nome alternativo de uma nota, no campo `aliases` do frontmatter. O alias não re
 ## Backfill de conexões
 
 Passo que escreve o contexto dos itens de `## Conexões` sem texto, em lotes e com revisão humana. O item sem contexto achado fica pendente. O link nunca sai.
+
+## Conexão pendente
+
+Item de `## Conexões` que o backfill não conseguiu preencher com contexto. O item continua `- [[Alvo]]` e o link nunca sai. O `bare-connection` lista só as conexões pendentes depois do backfill. Não confunda com Link pendente, que não tem nota alvo.
+
+## Lote
+
+Grupo de até 25 notas que uma execução do backfill edita. Cada lote revisado vira 1 commit `chore(vault):`, com a contagem de `bare-connection` antes e depois.
+
+## Teste de orçamento
+
+Teste do `create_note` que conta as chamadas da validação de links no caso comum. O limite é 0 `fetch` extra e no máximo `L × P` chamadas `R2.head`. O teste bloqueia o CI do `brain-mcp`.
