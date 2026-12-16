@@ -85,3 +85,6 @@ Item de `## Conexões` no molde `- [[Alvo]]: por que se relaciona`. O texto depo
 
 Nome alternativo de uma nota, no campo `aliases` do frontmatter. O alias não resolve um link: `[[Alias]]` continua pendente. Ele serve ao autocompletar e à reescrita para `[[Stem|Alias]]`.
 
+## Backfill de conexões
+
+Passo que escreve o contexto dos itens de `## Conexões` sem texto, em lotes e com revisão humana. O item sem contexto achado fica pendente. O link nunca sai.
