@@ -269,4 +269,20 @@ O caso 11 reprovou o limite de 10 ms. O `wrangler tail --format json` mediu o `c
 - Push com remoção: `cpuTime` 24 ms, `wallTime` 3927 ms.
 - Eco do commit de regeneração: `cpuTime` 1 ms, sem gravação e sem commit extra.
 
-Decisão pendente: a spec cai para o plano pago ou para `limits.cpu_ms`. O `src/sync.ts` chama `compareCommits` em todo push e não usa o payload. Nenhum log distingue os dois caminhos.
+Decisão: sem plano pago. O `limits.cpu_ms` também sai, porque só existe no plano pago. A regeneração precisa caber em 10 ms.
+
+O `syncPush` já lê o payload e só cai para o `compare` quando o payload não serve. Nenhum log marca esse ramo.
+
+Medição local (Node, com dados reais do vault, shard de 80 linhas): `catalogRow` 0,03 ms, `catalogMetadata` 0,05 ms e `planManifestChanges` 0,9 ms. A lógica pura custa cerca de 1 ms dos 24 a 26 ms. O resto vem das chamadas de I/O: cerca de 7 chamadas ao GitHub e 2 ao R2 por regeneração. O eco do commit, sem I/O, custa 1 ms.
+
+Hipótese a provar no Workers real: trocar as 4 chamadas do `commitFiles` pela mutação GraphQL `createCommitOnBranch` (1 chamada, `expectedHeadOid` igual ao `after`). Ler o `INDEX.md` e o shard numa consulta GraphQL só. O corte iria de 7 para 2 chamadas ao GitHub.
+
+Resultado da hipótese (2026-12-16, versão `2977b883`, protótipo na branch `proto/graphql-regen`): a hipótese falhou. O GraphQL gastou 4 chamadas ao GitHub, não 2, porque o `INDEX.md` precisa vir antes dos shards.
+
+- Push com nota nova: `cpuTime` 23 ms (era 26 ms).
+- Push com remoção: `cpuTime` 17 ms (era 24 ms).
+- Eco do commit de regeneração: `cpuTime` 0 ms.
+
+O custo fixo domina (HMAC, parse do payload, base64 e R2). Nenhuma troca de transporte chega a 10 ms.
+
+Decisão: a regeneração sai do Worker e roda num daemon Rust no Poco X3. O mapa fica em `docs/wayfinder/regeneracao-poco/map.md`.
