@@ -148,7 +148,7 @@ O `create_note` valida os links do corpo, `## Conexões` e os `aliases`. O `appe
 
 #### Regras de link em nota nova
 
-Fora de bloco de código e de código inline, o Worker rejeita estas formas:
+O Worker rejeita estas formas, exceto dentro de código (bloco ou inline):
 
 - `[[...]]` e `[[]]`.
 - Alvo com `^ : %% [ ]` no nome, fora das formas `#` e `^id`.
@@ -396,7 +396,7 @@ Total: 4 PRs no vault e 1 PR no `brain-mcp`. O `~/projetos/llm/router` não muda
 | `alias-format` | WARN | Vault inteiro. |
 
 - O `unresolved-link` já existe como WARN em `sb.py`. A mudança é só a severidade por idade da nota.
-- O `bare-connection` e o `alias-*` usam as regras de `## Conexões` e de `aliases` da Parte B.
+- O `bare-connection` e as checagens `alias-*` seguem as regras da Parte B para `## Conexões` e `aliases`.
 - O `duplicate-title` continua WARN. O `alias-collision` não conta duas vezes os 3 pares de títulos repetidos.
 - O `sb status` não muda e o `status_alerts` não ganha tag nova. O aborto do `sb garden` em ERROR (`aborted-errors`) já serve de alerta.
 - Acrescente a linha `aliases` à tabela de `Frontmatter-Schema.md`. O teste de paridade do `brain-mcp` lê essa tabela.
