@@ -1,6 +1,6 @@
 ---
 label: wayfinder:map
-status: open
+status: resolved
 created: 2026-12-16
 ---
 
@@ -34,12 +34,13 @@ O mapa não implementa nada. O código e a edição do vault ficam para PRs à p
 - [Aliases no schema e na resolução de links](tickets/04-grilling-aliases.md): `[[Alias]]` continua pendente, como no Obsidian. O campo `aliases` é opcional, em lista de uma linha, com colisão checada contra stems, títulos e aliases. O `create_note` ganha `invalid_aliases`, e o catálogo não carrega alias. O `sb garden` grava alias só de `[[Stem|Texto]]` em 2 ou mais notas.
 - [Checagens novas do sb doctor](tickets/05-grilling-checagens-do-doctor.md): `literal-placeholder` e `alias-collision` são ERROR. `unresolved-link` é ERROR em nota de até 7 dias e WARN depois. `bare-connection` (um achado por nota, sem `--strict`), `orphan-note` e `alias-format` são WARN. `sb status` não muda. Pré-requisito: corrigir o `[[...]]` literal e o `inbox.md` antes de ativar os ERROR.
 - [Backfill de contexto nas Conexões das notas antigas](tickets/06-grilling-backfill-das-conexoes.md): modo novo do `sb garden`, dry run por padrão, lotes de 25 notas. O `llm-batch` lê só as duas notas e escreve uma frase de até 20 palavras. O `--apply` exige lista de notas aprovadas no diff. Cada lote é 1 commit `chore(vault):` com a contagem de `bare-connection` e o `sb doctor`, sem mudar `verified`. Sem contexto, o item fica pendente e o link nunca sai. Alias do título fica para o ticket 08.
+- [Ordem de entrega e casos de aceite da fase 6](tickets/08-grilling-ordem-de-entrega-e-aceite.md): 5 PRs (4 no vault, 1 no `brain-mcp`), nesta ordem: limpar `inbox.md` e `[[...]]` literal, checagens do `doctor`, validação do `create_note`, regras do `CLAUDE.md`, modo de backfill e lotes como commits. 12 casos de aceite. O teste de orçamento conta `fetch` e `R2.head` e bloqueia o CI. O deploy não espera a regeneração e pede confirmação. O `router` não muda.
 
 ## Not yet specified
 
-- Texto da regra de escrita de link no Behavior 2b do `SKILL.md` e no `Agent-Instruction.md`. Depende do ticket 02.
-- Validação de âncoras `[[Nota#Seção]]` e `[[Nota#^id]]`. Nenhuma nota usa `#` hoje, então o impacto é baixo.
-- Texto final de governança no `CLAUDE.md`, no `SKILL.md` e no `escopo` do repo. Depende da ordem de entrega.
+<!-- vazio: o mapa não tem mais névoa nem ticket aberto -->
+
+- Próximo passo, fora do mapa: uma sessão de síntese escreve a Fase 6 na Parte C de `../03-create-note-spec.md` e o texto de governança (`CLAUDE.md`, `SKILL.md`, `escopo` do repo). Validação de âncoras `[[Nota#Seção]]` fica adiada: nenhuma nota usa `#` hoje.
 
 ## Out of scope
 
@@ -47,3 +48,4 @@ O mapa não implementa nada. O código e a edição do vault ficam para PRs à p
 - `index.sqlite`, `note_edges`, `get_manifest` e filtros de busca: continuam em fog no mapa de consolidação.
 - LLM dentro do Worker.
 - Reescrever notas inteiras com LLM sem revisão.
+- Gravar o título da nota como `aliases` nas cerca de 380 notas aptas: o ganho é só autocompletar e o `create_note` não resolve alias. Veja [Ordem de entrega e casos de aceite da fase 6](tickets/08-grilling-ordem-de-entrega-e-aceite.md).
