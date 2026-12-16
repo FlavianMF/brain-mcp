@@ -451,3 +451,43 @@ Cada lote de 25 notas vira um commit na branch de trabalho do backfill, sem PR:
 
 O corpo do commit traz a contagem de `bare-connection` antes e depois, e a saída do `sb doctor`.
 O `verified` e o `provenance` não mudam. O registro vai no `log.md`: uma entrada `## [AAAA-MM-DD HH:MM] organizacao | Manutenção em <caminho>`, com a linha `- Manutenção: <classe>`.
+
+#### Teste de orçamento
+
+O teste do `create_note` conta as chamadas no caso comum: todos os alvos resolvem pelo `R2.head`. O teste bloqueia o CI do `brain-mcp`.
+
+- O teste roda a mesma nota duas vezes: sem links e com `L` alvos. Ele usa dependências falsas que contam cada chamada.
+- Limite de `fetch`: a diferença em chamadas `fetch` e `deps.read` entre as duas execuções é 0.
+- Limite de `R2.head`: no máximo `L × P` chamadas, com `P` o número de pastas testadas por alvo (de 4 a 11).
+- O vault real tem mediana de 1 alvo por nota e máximo de 35. Use `L = 1` e `L = 35` nos dois casos do teste.
+
+O benchmark do validador não bloqueia o CI. Ele mede o CPU do validador sobre um corpo típico e avisa acima de 1 ms, porque o tempo varia entre máquinas.
+
+#### Casos de aceite
+
+A Fase 6 está pronta quando estes 12 casos passam:
+
+| # | Caso | Passa em |
+|---|---|---|
+| 1 | O `create_note` recusa link quebrado: `unresolved_links`, com até 3 sugestões por alvo. | `brain-mcp`, PR |
+| 2 | O `create_note` recusa `[[...]]` literal: `invalid_links`. | `brain-mcp`, PR |
+| 3 | O `create_note` recusa nota sem conexão com contexto: `invalid_connections`. O MOC fica isento. | `brain-mcp`, PR |
+| 4 | O `create_note` recusa alias inválido ou em colisão: `invalid_aliases`. | `brain-mcp`, PR |
+| 5 | O replay de idempotência volta antes da validação de rede, sem `R2.head` e sem busca. | `brain-mcp`, PR |
+| 6 | O `append_to_note` recusa link quebrado no `fact`. | `brain-mcp`, PR |
+| 7 | O `sb doctor` marca `[[...]]` literal como ERROR. | vault, PR 2 |
+| 8 | O `sb doctor` marca link pendente de nota nova como ERROR e o de nota antiga como WARN. Teste com `created` de 7 e de 8 dias atrás. | vault, PR 2 |
+| 9 | O `sb doctor` reporta `bare-connection` por nota. | vault, PR 2 |
+| 10 | O `sb doctor` marca `alias-collision` como ERROR. | vault, PR 2 |
+| 11 | O dry run do backfill não escreve nada, e o `--apply` sem lista aprovada recusa. | vault, PR 4 |
+| 12 | Um lote revisado gera 1 commit com a contagem antes e depois, e o `sb doctor` sem ERROR novo. | primeiro lote |
+
+Aceite final: o `sb doctor` não tem ERROR, e o `bare-connection` lista só os itens pendentes.
+
+#### Fora da Fase 6
+
+- Gravar o título da nota como `aliases` nas cerca de 380 notas aptas. O ganho é só o autocompletar, e o `create_note` não resolve alias. Reabra se um leitor de alias aparecer.
+- Validar a âncora de `[[Nota#Seção]]`. Nenhuma nota usa `#` hoje.
+- Propagar alias para o catálogo, os shards ou a busca.
+- O daemon de regeneração (mapa `regeneracao-poco`), `index.sqlite`, `note_edges` e LLM dentro do Worker.
+- Reescrever notas inteiras com LLM sem revisão.
