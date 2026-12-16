@@ -1,0 +1,41 @@
+---
+label: wayfinder:map
+status: open
+created: 2026-12-16
+---
+
+# Map: qualidade dos wikilinks e das notas ao longo do tempo
+
+## Destination
+
+Uma seção "Fase 6" em `../03-create-note-spec.md` e um texto de governança, prontos para implementar.
+Eles fixam a regra nova do `CLAUDE.md` do vault, a validação de links no `create_note`, as checagens do `sb doctor` e o backfill das notas antigas.
+O mapa não implementa nada. O código e a edição do vault ficam para PRs à parte.
+
+## Notes
+
+- Origem: um subagente comparou as regras do Obsidian com o vault e o `create_note` em 2026-12-16. Achados: o `create_note` não valida nenhum `[[...]]` do corpo. 697 itens de `## Conexões` são `- [[X]]` sem contexto. Nenhuma nota usa `aliases:`. O `sb doctor` aponta um `[[...]]` literal em `40_Projects/brain-mcp.md`.
+- Decisão do usuário (2026-12-16): atualizar a regra do `CLAUDE.md` do vault sobre o corpo imutável das notas, para melhorar as notas ao longo do tempo. O texto exato é decisão do ticket 02.
+- Tracker: Markdown local em `docs/wayfinder/qualidade-wikilinks/tickets/`. Os mapas da fase 3 e da regeneração (`../regeneracao-poco/map.md`) ficam separados.
+- Idioma português, estilo STE-80 (`~/.agents/skills/ste80/ste80.md`).
+- Skills: `grilling` e `domain-modeling` em tickets de decisão, `research` em tickets de pesquisa.
+- Vocabulário em `GLOSSARY.md` (Catálogo, Manifest, Shard). Termos novos entram no glossário por este mapa.
+- Restrições: sem deploy, push, `git reset` ou remoção sem confirmação explícita. Não edite `20_Permanent_Notes/` direto. O vault muda por PR ou pelo fluxo `sb`.
+- Código de referência: `src/create-note.ts`, `src/catalog.ts`, `src/manifest.ts`. No vault: `CLAUDE.md`, `00_META/Agent-Instruction.md`, `00_META/skills/second-brain-sync/SKILL.md`, `scripts/sb.py` (`link_resolves`, `doctor`) e `scripts/garden.py`.
+
+## Decisions so far
+
+<!-- uma linha por ticket fechado: nome com link e o gist da resposta -->
+
+## Not yet specified
+
+- Texto da regra de escrita de link no Behavior 2b do `SKILL.md` e no `Agent-Instruction.md`. Depende do ticket 02.
+- Validação de âncoras `[[Nota#Seção]]` e `[[Nota#^id]]`. Nenhuma nota usa `#` hoje, então o impacto é baixo.
+- Texto final de governança no `CLAUDE.md`, no `SKILL.md` e no `escopo` do repo. Depende da ordem de entrega.
+
+## Out of scope
+
+- O daemon Rust de regeneração: pertence ao mapa `../regeneracao-poco/map.md`.
+- `index.sqlite`, `note_edges`, `get_manifest` e filtros de busca: continuam em fog no mapa de consolidação.
+- LLM dentro do Worker.
+- Reescrever notas inteiras com LLM sem revisão.
