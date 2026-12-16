@@ -595,3 +595,21 @@ Não corrija link nem `## Conexões` de nota antiga à mão.
 
 Nada mais é exigido na sessão: `sb consolidate` consome a fila em `queue.jsonl`, decide `drop`/`absorb`/`supersede`/`create`, e chama `vault_sync.py` com as travas determinísticas.
 `````
+
+#### Pontos de atenção da síntese
+
+A síntese achou estas contradições e lacunas entre os tickets, a spec e o código. Nenhuma muda uma decisão. A coluna "Adotado aqui" diz o que esta spec escreveu. Confirme os itens 2 a 5 antes de abrir os PRs.
+
+| # | Ponto | Adotado aqui |
+|---|---|---|
+| 1 | A regra 1 da Fase 0 lista `status`, `supersedes`, `confidence` e `verified`. O ticket 02 acrescenta `aliases` e a Edição de manutenção. | O ticket vence. A Fase 0 ganhou um ponteiro para a Fase 6. |
+| 2 | O ticket 03 diz que o replay de idempotência "volta antes de tudo". A mesma lista põe o `checkInput` no passo 1. O ticket 08 diz "antes da validação". | O replay volta no passo 2, antes dos passos de rede (`unresolved_links` e `duplicate`). O `checkInput` puro continua primeiro, como no código de hoje. O caso 5 testa 0 `R2.head` e 0 busca. |
+| 3 | O ticket 08 não lista `Frontmatter-Schema.md` entre os arquivos do vault. O `AGENTS.md` do `brain-mcp` exige mudar o schema e a tabela juntos. | A linha `aliases` entra no vault PR 2, antes do PR do `brain-mcp`, para o teste de paridade passar. |
+| 4 | O ticket 04 manda o `sb garden` gravar alias de `[[Stem|Texto]]` em 2 ou mais notas (7 candidatos). Nenhum PR do ticket 08 o contém. | Nenhum PR o contém ainda. Proposta: o vault PR 4, junto do backfill, que usa a mesma checagem de alias. Decida antes do PR 4. |
+| 5 | Os tickets 03 e 05 dizem "o mesmo parser" de `## Conexões` para o `create_note` (TypeScript) e o `sb doctor` (Python). O PR 2 do vault entra antes do PR do `brain-mcp`. | Dois códigos não compartilham um parser. Recomendação: um arquivo de casos (linha e veredito) que os dois testes leem. Isso não está nos tickets. |
+| 6 | O ticket 08 diz que os lotes entram "na branch, sem PR". Ele não diz qual branch nem como os lotes chegam à `master` do vault. | A spec escreve "branch de trabalho do backfill". O usuário decide o merge, como manda a regra global de Git. |
+| 7 | O ticket 03 não diz o que ocorre com o sexto miss (limite de 5 confirmações) nem com o quarto alvo quebrado (limite de 3 buscas). Ele também não ordena `invalid_aliases` e `unresolved_links` quando os dois falham. | Lacunas abertas. Sugestão: tratar o sexto miss como não resolvido, listar todos os alvos quebrados com sugestão só nos 3 primeiros e devolver `invalid_aliases` primeiro, porque ele não gasta busca. |
+| 8 | O teste de orçamento cobre só o caso comum. O caminho com miss gasta até 5 `fetch` de confirmação e até 3 buscas. | A spec segue o ticket 08. O limite de 5 e de 3 está no ticket 03 e nenhum teste o prova. |
+| 9 | O mapa e o ticket 05 citam 697 itens `- [[X]]` sem contexto. O ticket 06 mediu 783 itens em 601 notas. | O número do ticket 06 vence. |
+| 10 | O Behavior 2b diz que o agente de sessão não edita `20_Permanent_Notes/`. A regra 1 nova deixa o agente corrigir erro de digitação a pedido do usuário. | O texto do Behavior 2b ganhou a exceção. |
+| 11 | O próximo passo do mapa cita o `escopo` do repo. O arquivo não existe mais em `docs/`. | O PR do `brain-mcp` atualiza o `AGENTS.md` no lugar. |
