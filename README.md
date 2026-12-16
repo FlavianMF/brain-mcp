@@ -10,7 +10,7 @@ Uma memória compartilhada para agentes de IA. O vault do Obsidian fica atrás d
 
 ## Por que existe
 
-Cada agente (Claude, ChatGPT, Cursor, Meta Muse) começa a conversa sem lembrar das anteriores. O vault guarda as notas, as decisões e as armadilhas do autor. O brain-mcp publica esse vault num Worker do Cloudflare como servidor MCP remoto. Qualquer agente que fale MCP conecta pela mesma URL e usa a mesma memória.
+Cada agente (Claude, ChatGPT, Google Antigravity, Meta Muse) começa a conversa sem lembrar das anteriores. O vault guarda as notas, as decisões e as armadilhas do autor. O brain-mcp publica esse vault num Worker do Cloudflare como servidor MCP remoto. Qualquer agente que fale MCP conecta pela mesma URL e usa a mesma memória.
 
 O vault não perde dono nem histórico. O GitHub guarda a fonte da verdade, e a escrita remota só acrescenta conteúdo.
 
