@@ -75,7 +75,7 @@ Seção `### [AAAA-MM-DD] Atualização` no fim de uma nota perene. Traz um fato
 
 ## Link pendente
 
-Link `[[Alvo]]` cujo alvo não tem nota no vault. O `create_note` rejeita o link pendente em nota nova. Em nota antiga, o `sb doctor` só o avisa.
+Link `[[Alvo]]` cujo alvo não tem nota no vault. O `create_note` rejeita o link pendente em nota nova. O `sb doctor` marca o link pendente como ERROR em nota criada há até 7 dias. Em nota mais velha, só o avisa.
 
 ## Conexão
 
