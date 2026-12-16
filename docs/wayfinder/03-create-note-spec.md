@@ -397,6 +397,7 @@ Total: 4 PRs no vault e 1 PR no `brain-mcp`. O `~/projetos/llm/router` não muda
 
 - O `unresolved-link` já existe como WARN em `sb.py`. A mudança é só a severidade por idade da nota.
 - O `bare-connection` e as checagens `alias-*` seguem as regras da Parte B para `## Conexões` e `aliases`.
+- O PR cria um arquivo de casos do parser de `## Conexões`, com linha e veredito. O `brain-mcp` copia o arquivo, e os dois testes o leem.
 - O `duplicate-title` continua WARN. O `alias-collision` não conta duas vezes os 3 pares de títulos repetidos.
 - O `sb status` não muda e o `status_alerts` não ganha tag nova. O aborto do `sb garden` em ERROR (`aborted-errors`) já serve de alerta.
 - Acrescente a linha `aliases` à tabela de `Frontmatter-Schema.md`. O teste de paridade do `brain-mcp` lê essa tabela.
@@ -410,7 +411,7 @@ Total: 4 PRs no vault e 1 PR no `brain-mcp`. O `~/projetos/llm/router` não muda
 - `append_to_note`: `invalid_links` e `unresolved_links` no `fact`.
 - `src/tools.ts`: as descrições de `create_note` e `append_to_note` listam os erros novos. A dica "Use [[links]] na primeira ocorrência" passa a dizer que o alvo precisa existir.
 - `AGENTS.md`: a linha de `create_note` cita a validação de links.
-- Testes: casos 1 a 6 e o teste de orçamento.
+- Testes: casos 1 a 6 e o teste de orçamento. O teste do parser de `## Conexões` lê o arquivo de casos que o vault PR 2 criou.
 - O PR não faz deploy.
 
 #### Deploy do Worker
@@ -438,6 +439,7 @@ O `sb garden --backfill-connections` é um modo novo do `sb garden`. Ele reaprov
 - A prova da Edição de manutenção vale: fora de `## Conexões`, o corpo sem a sintaxe de link fica idêntico ao original. Se a checagem falhar, o modo restaura o `snapshot` e não grava.
 - Se o LLM não acha contexto, o item continua sem contexto e entra numa lista de pendentes. O backfill nunca remove o link e nunca escreve contexto genérico.
 - O `bare-connection` continua WARN até o usuário tratar o pendente. Remover link é decisão do usuário, item a item.
+- O modo grava `aliases` quando o texto de `[[Stem|Texto]]` aparece em 2 ou mais notas, difere do stem e do título e passa na checagem de formato e colisão. Hoje são 7 candidatos.
 - Aceite: casos 11 e 12.
 
 #### Lotes do backfill
@@ -598,15 +600,15 @@ Nada mais é exigido na sessão: `sb consolidate` consome a fila em `queue.jsonl
 
 #### Pontos de atenção da síntese
 
-A síntese achou estas contradições e lacunas entre os tickets, a spec e o código. Nenhuma muda uma decisão. A coluna "Adotado aqui" diz o que esta spec escreveu. Confirme os itens 2 a 5 antes de abrir os PRs.
+A síntese achou estas contradições e lacunas entre os tickets, a spec e o código. Nenhuma muda uma decisão. A coluna "Adotado aqui" diz o que esta spec escreveu. O usuário aceitou os itens 2 a 5 em 2026-12-16. Os itens 6 a 8 continuam abertos.
 
 | # | Ponto | Adotado aqui |
 |---|---|---|
 | 1 | A regra 1 da Fase 0 lista `status`, `supersedes`, `confidence` e `verified`. O ticket 02 acrescenta `aliases` e a Edição de manutenção. | O ticket vence. A Fase 0 ganhou um ponteiro para a Fase 6. |
 | 2 | O ticket 03 diz que o replay de idempotência "volta antes de tudo". A mesma lista põe o `checkInput` no passo 1. O ticket 08 diz "antes da validação". | O replay volta no passo 2, antes dos passos de rede (`unresolved_links` e `duplicate`). O `checkInput` puro continua primeiro, como no código de hoje. O caso 5 testa 0 `R2.head` e 0 busca. |
 | 3 | O ticket 08 não lista `Frontmatter-Schema.md` entre os arquivos do vault. O `AGENTS.md` do `brain-mcp` exige mudar o schema e a tabela juntos. | A linha `aliases` entra no vault PR 2, antes do PR do `brain-mcp`, para o teste de paridade passar. |
-| 4 | O ticket 04 manda o `sb garden` gravar alias de `[[Stem|Texto]]` em 2 ou mais notas (7 candidatos). Nenhum PR do ticket 08 o contém. | Nenhum PR o contém ainda. Proposta: o vault PR 4, junto do backfill, que usa a mesma checagem de alias. Decida antes do PR 4. |
-| 5 | Os tickets 03 e 05 dizem "o mesmo parser" de `## Conexões` para o `create_note` (TypeScript) e o `sb doctor` (Python). O PR 2 do vault entra antes do PR do `brain-mcp`. | Dois códigos não compartilham um parser. Recomendação: um arquivo de casos (linha e veredito) que os dois testes leem. Isso não está nos tickets. |
+| 4 | O ticket 04 manda o `sb garden` gravar alias de `[[Stem|Texto]]` em 2 ou mais notas (7 candidatos). Nenhum PR do ticket 08 o contém. | Aceito em 2026-12-16: o vault PR 4 grava o alias, junto do backfill, com a mesma checagem de formato e colisão. |
+| 5 | Os tickets 03 e 05 dizem "o mesmo parser" de `## Conexões` para o `create_note` (TypeScript) e o `sb doctor` (Python). O PR 2 do vault entra antes do PR do `brain-mcp`. | Dois códigos não compartilham um parser. Aceito em 2026-12-16: um arquivo de casos (linha e veredito) que os dois testes leem. O vault PR 2 o cria e o PR do `brain-mcp` o copia. Isso não está nos tickets. |
 | 6 | O ticket 08 diz que os lotes entram "na branch, sem PR". Ele não diz qual branch nem como os lotes chegam à `master` do vault. | A spec escreve "branch de trabalho do backfill". O usuário decide o merge, como manda a regra global de Git. |
 | 7 | O ticket 03 não diz o que ocorre com o sexto miss (limite de 5 confirmações) nem com o quarto alvo quebrado (limite de 3 buscas). Ele também não ordena `invalid_aliases` e `unresolved_links` quando os dois falham. | Lacunas abertas. Sugestão: tratar o sexto miss como não resolvido, listar todos os alvos quebrados com sugestão só nos 3 primeiros e devolver `invalid_aliases` primeiro, porque ele não gasta busca. |
 | 8 | O teste de orçamento cobre só o caso comum. O caminho com miss gasta até 5 `fetch` de confirmação e até 3 buscas. | A spec segue o ticket 08. O limite de 5 e de 3 está no ticket 03 e nenhum teste o prova. |
