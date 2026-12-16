@@ -1,4 +1,10 @@
-# brain-mcp
+# brain-mcp: a memória compartilhada dos seus agentes de IA
+
+![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-5A67D8)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Obsidian](https://img.shields.io/badge/Obsidian-vault-7C3AED?logo=obsidian&logoColor=white)
+![OAuth](https://img.shields.io/badge/auth-GitHub%20OAuth-181717?logo=github&logoColor=white)
 
 Uma memória compartilhada para agentes de IA. O vault do Obsidian fica atrás de uma URL MCP, e vários agentes leem e escrevem nele.
 
