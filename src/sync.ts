@@ -1,6 +1,7 @@
 // Webhook do GitHub: a cada push, copia as notas alteradas para o R2 e regenera os manifests.
 // O AI Search reindexa o bucket a partir do R2.
 import { catalogMetadata, catalogRow } from "./catalog";
+import { graphqlDeps } from "./regenerate-graphql";
 import { type CompareFile, compareCommits, getRaw } from "./github";
 import type { NoteChange } from "./manifest";
 import { Budget, MAX_REGEN_FILES, type RegenResult, githubDeps, regenerateManifests } from "./regenerate";
@@ -136,7 +137,8 @@ export function syncDeps(env: Env): SyncDeps {
 			},
 			delete: (path) => env.VAULT_R2.delete(path),
 		},
-		regenerate: (changes, after) => regenerateManifests(githubDeps(env, budget), { changes, after }),
+		regenerate: (changes, after) =>
+			regenerateManifests((env as unknown as { REGEN_GRAPHQL?: string }).REGEN_GRAPHQL ? graphqlDeps(env, budget) : githubDeps(env, budget), { changes, after }),
 	};
 }
 

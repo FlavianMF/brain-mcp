@@ -38,6 +38,8 @@ export type RegenDeps = {
 	head(): Promise<string>;
 	/** Lê um arquivo numa ref. Devolve null se não existe. Gasta 1 chamada. */
 	read(path: string, ref: string): Promise<string | null>;
+	/** PROTÓTIPO: lê vários arquivos numa só chamada. Gasta 1 chamada. */
+	readMany?(paths: string[], ref: string): Promise<(string | null)[]>;
 	/** Cria o commit e move a branch. Lança `RefMovedError` se o ref andou. Gasta 4 chamadas. */
 	commit(parent: string, changes: TreeChange[], message: string): Promise<string>;
 };
@@ -69,6 +71,16 @@ async function readShards(deps: RegenDeps, ref: string, indexText: string, types
 		let names = indexShardFiles(indexText, type);
 		// Tipo fora do INDEX: um shard solto pode existir (deriva). Leia-o em vez de sobrescrevê-lo às cegas.
 		if (names.length === 0) names = [shardFileName(type, "")];
+		if (deps.readMany) {
+			// PROTÓTIPO: todos os shards deste tipo numa consulta GraphQL.
+			deps.budget.spend(1);
+			reads[type]++;
+			const texts = await deps.readMany(names.map((n) => `${BY_TYPE_DIR}/${n}`), ref);
+			names.forEach((name, i) => {
+				if (texts[i] !== null) shards[type][name] = texts[i] as string;
+			});
+			continue;
+		}
 		for (const name of names) {
 			deps.budget.spend(1);
 			reads[type]++;

@@ -20,7 +20,7 @@ function b64ToText(b64: string): string {
 	return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-function textToB64(text: string): string {
+export function textToB64(text: string): string {
 	const bytes = new TextEncoder().encode(text);
 	let bin = "";
 	for (let i = 0; i < bytes.length; i += 0x8000) {
