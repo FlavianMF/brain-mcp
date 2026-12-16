@@ -45,7 +45,7 @@ Cada tipo de dado tem uma fonte única:
 1. O MCP expõe a ferramenta `create_note`. O fluxo de autoria (intenção, PRD, RFC, plano, conclusão, playbook) fica no `vault_rules`.
 2. `create_note` escreve em `20_Permanent_Notes/`, `10_Literature_Notes/`, `30_MOCs/` e `40_Projects/`. Nunca escreve em `00_Inbox/`.
 3. Um commit atômico leva a nota, a linha no MOC, a linha no `log.md` e o shard do manifest.
-4. As travas síncronas substituem o portão humano: schema, segredo, MOC, caminho existente e duplicata.
+4. As travas síncronas substituem o portão humano: schema, segredo, MOC, caminho existente e duplicata. A Fase 6 acrescenta link, conexão e alias.
 5. O Worker é o único gravador de `00_META/manifests/*.md`.
 6. O Worker não chama LLM. A promoção de `confidence` continua no `sb garden` (mapa antigo, ticket 05).
 
@@ -90,9 +90,15 @@ O erro é um objeto `{ code, message, details }`. O agente decide o próximo pas
 | `secret_detected` | varredura de segredo | regra e linha, sem o valor |
 | `moc_not_found` | o MOC não existe | caminho testado |
 | `exists` | o caminho já existe | caminho |
-| `duplicate` | o AI Search achou nota parecida acima do limiar | até 3 caminhos com score |
+| `duplicate` | o AI Search achou nota parecida acima do limiar | até 3 `candidates` com caminho, score e (Fase 6) `link: "[[Stem]]"` |
 | `idempotency_conflict` | mesma `idempotency_key` com conteúdo diferente | caminho original |
 | `conflict` | o ref mudou 3 vezes seguidas | — |
+| `invalid_links` (Fase 6) | link do corpo com forma proibida | `details.items`: cada link com o motivo (`literal`, `vazio`, `caractere`, `caminho`, `auto-link`, `muitos_links`) |
+| `invalid_connections` (Fase 6) | item de `## Conexões` com formato, contexto ou mínimo errado | `details.items`: o item com o problema |
+| `unresolved_links` (Fase 6) | alvo de link sem nota no vault | `details.targets`: por alvo, até 3 sugestões `{ path, link: "[[Stem]]", score }` |
+| `invalid_aliases` (Fase 6) | alias com formato errado, igual ao stem da própria nota ou em colisão com um stem | `details.items`: o alias com o motivo |
+
+Os quatro códigos da Fase 6 ainda não existem no código. A seção "Validação de links e aliases" fixa o contrato.
 
 ### Regras do frontmatter
 
@@ -103,6 +109,8 @@ O erro é um objeto `{ code, message, details }`. O agente decide o próximo pas
 - `status` deve ser `active` ou ausente.
 - Os campos de projeto (`fase`, `prioridade`, `proximo_passo`, `bloqueio`) valem só com `type: project`.
   `prioridade` aceita `P1`, `P2` ou `P3`. `proximo_passo` e `bloqueio` aceitam até 200 caracteres.
+- `aliases` (Fase 6) é opcional, em qualquer tipo de nota. Use uma lista em uma linha: `aliases: [Primeiro, Segundo]`.
+  Cada item tem de 2 a 80 caracteres, sem vírgula, sem `[ ] | # ^` e sem quebra de linha. A nota aceita até 5 itens.
 
 ### Nome do arquivo
 
@@ -123,6 +131,60 @@ O nome do arquivo é `<folder>/<título sanitizado>.md`.
 
 A linha do `log.md` segue a regra 8 do vault:
 `## [AAAA-MM-DD HH:MM] organizacao | Criação via MCP em <caminho>`.
+
+### Validação de links e aliases (Fase 6)
+
+Status: contrato decidido em 2026-12-16 e ainda não implementado. O raciocínio está em `qualidade-wikilinks/tickets/03-grilling-validacao-no-create-note.md` e `04-grilling-aliases.md`.
+O `create_note` valida os links do corpo, `## Conexões` e os `aliases`. O `append_to_note` valida só os links do `fact`.
+
+#### Resolução do alvo
+
+- O Worker deduplica os alvos. O limite é 40 por chamada. Acima disso, `invalid_links` devolve o motivo `muitos_links`.
+- Para cada alvo, o Worker roda `R2.head` em `<pasta>/<stem>.md` nas pastas do vault. Ele roda no máximo 4 `R2.head` ao mesmo tempo.
+- Cada miss confirma com `deps.read` no `head` do GitHub, para cobrir o atraso do espelho R2. O limite é 5 confirmações por chamada.
+- O alvo resolve só pelo stem do arquivo. `[[Alias]]` continua pendente, como no Obsidian.
+- A busca (`deps.search`) só sugere alvos. Ela não prova que o alvo existe.
+- Não existe `allow_unresolved`. O agente cria o alvo antes ou troca o link por texto. O `sb garden` põe o link de volta depois.
+
+#### Regras de link em nota nova
+
+Fora de bloco de código e de código inline, o Worker rejeita estas formas:
+
+- `[[...]]` e `[[]]`.
+- Alvo com `^ : %% [ ]` no nome, fora das formas `#` e `^id`.
+- Link com caminho, como `[[pasta/Nota]]`.
+- Auto-link: o link da nota para ela mesma.
+
+O Worker aceita `[[Nota#Seção]]`, `[[Nota#^id]]` e `[[Nota|texto]]`. Ele valida só o stem. A validação da âncora fica adiada.
+
+#### Conexões
+
+- Cada item de `## Conexões` segue `- [[Alvo]]: por que se relaciona`. Não existe o campo `connections`.
+- A nota em `20_Permanent_Notes`, `10_Literature_Notes` ou `40_Projects` precisa de pelo menos 1 alvo distinto e existente em `## Conexões`.
+- O MOC fica isento do mínimo, mas o Worker confere cada link dele. Um link para o MOC é aceito e não conta para o mínimo.
+- O contexto tem pelo menos 3 palavras e traz palavras além do título do alvo. A checagem é determinista, sem LLM.
+- O `sb doctor` e o backfill medem a qualidade do contexto. O Worker não a mede.
+
+#### Aliases
+
+- O `create_note` checa o formato no `checkInput`. Ele recusa o alias igual ao stem da própria nota.
+- A colisão com stem roda no passo dos links, por `R2.head` em `<pasta>/<alias>.md`.
+- O Worker não checa colisão com título ou alias de outra nota, porque o catálogo não os carrega. O `sb doctor` faz essa checagem.
+- O título da própria nota é um alias válido quando difere do stem.
+- Nenhum alias vai para o catálogo do R2, para os shards ou para a busca. Reabra a decisão se um leitor de alias aparecer.
+
+#### Ordem das checagens no `createNote`
+
+1. `checkInput`, sem rede: `invalid_input`, `invalid_frontmatter`, `invalid_links`, `invalid_connections` e o formato de `invalid_aliases`.
+2. Segredo, idempotência, `exists` e `moc_not_found`, como hoje. O replay de idempotência volta neste passo e não roda os passos 3 e 4.
+3. Na primeira tentativa do laço, uma vez: `unresolved_links` e a colisão de `invalid_aliases`.
+4. Por último, a trava `duplicate`.
+
+No passo 3, o Worker chama `deps.search` uma vez por alvo quebrado, no máximo 3 alvos por chamada.
+
+#### `append_to_note`
+
+O `fact` passa por `invalid_links` e `unresolved_links`, com as mesmas regras de link. Ele não passa pelo mínimo nem por `invalid_connections`.
 
 ### Catálogo no R2
 
@@ -162,6 +224,7 @@ Cada fase é um PR mesclável. Uma regra de governança muda só na fase que a t
 - Deduplicação do inbox e das notas de projeto, conforme `tickets/02-consolidacao-indices.md`.
 - Arquivo dos órfãos em `00_Inbox/Archive/`: `directives.json`, `Untitled.base` e os 16 rascunhos `<uuid>-*.md`.
 - Nova regra 1 do `CLAUDE.md` do vault: o corpo é imutável, e o pipeline só edita `status`, `supersedes`, `confidence` e `verified`, com linha no `log.md`.
+  A Fase 6 revisa esta regra: ela acrescenta `aliases` e a Edição de manutenção. O texto da Fase 6 vence.
 - `META.md` com `status: superseded`. A seção de schema do `SKILL.md` vira ponteiro para `Frontmatter-Schema.md`.
 - Docs do brain-mcp: "Limites e cuidados" do `deploy.md` vai para "Armadilhas" do `runbook-deploy.md`.
   `escopo.md` e `plano.md` cedem lugar a esta spec. A remoção dos três arquivos exige confirmação explícita do usuário.
