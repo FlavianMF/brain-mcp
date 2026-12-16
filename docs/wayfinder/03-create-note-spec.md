@@ -491,3 +491,107 @@ Aceite final: o `sb doctor` não tem ERROR, e o `bare-connection` lista só os i
 - Propagar alias para o catálogo, os shards ou a busca.
 - O daemon de regeneração (mapa `regeneracao-poco`), `index.sqlite`, `note_edges` e LLM dentro do Worker.
 - Reescrever notas inteiras com LLM sem revisão.
+
+#### Texto de governança
+
+Este texto está pronto para o vault PR 3. Esta spec não o aplica. Ninguém edita o vault nem `20_Permanent_Notes/` a partir daqui.
+As regras 1 e 7 vêm do ticket `qualidade-wikilinks/tickets/02-grilling-regra-do-claude-md.md`. Copie sem reescrever.
+
+##### `CLAUDE.md`: regra 1 (substitui a atual)
+
+````markdown
+1. **O corpo de uma nota perene é imutável para fatos.** Nunca reescreva um fato. Para um fato novo, anexe ao fim da nota uma seção `### [AAAA-MM-DD] Atualização` com o fato e a fonte.
+   - **Exceção, a Edição de manutenção:** muda link, `## Conexões`, `aliases` ou erro de digitação, sem alterar nenhum fato. Vale só em nota com `status: active`.
+   - **Quem edita:** o `sb garden` e o backfill editam link, `## Conexões` e `aliases`. O agente de sessão corrige erro de digitação só a pedido do usuário, com o diff mostrado antes. O MCP não edita o corpo.
+   - **Prova:** fora de `## Conexões`, o corpo sem a sintaxe de link (`[[X|Y]]` vira `Y`, `[[X]]` vira `X`) fica idêntico ao original. Dentro de `## Conexões`, só entra o contexto da relação. Se a checagem falhar, restaure o `snapshot` e não grave.
+   - **Registro:** uma linha no `log.md` (`## [AAAA-MM-DD HH:MM] organizacao | Manutenção em <caminho>`, com `- Manutenção: <classe>`) e um commit `chore(vault):`. O campo `verified` não muda.
+   - **Alvo do link:** vem da regra determinista (stem exato, título dobrado, `supersedes`, `aliases`) ou da escolha explícita de um agente de sessão. O link ambíguo vira aviso do `doctor`. A regra não depende de LLM.
+   - O pipeline edita no frontmatter só `status`, `supersedes`, `confidence`, `verified` e `aliases`. Cada edição grava uma linha no `log.md`.
+````
+
+##### `CLAUDE.md`: regra 7 (substitui a atual)
+
+````markdown
+7. **Links:** use `[[Nome da Nota]]` e linke só a primeira ocorrência de cada termo.
+   - Use `[[Nota|texto]]` quando o texto da frase difere do título.
+   - Linke só nota que existe. Nunca escreva `[[...]]` literal fora de bloco de código.
+   - Cada item de `## Conexões` segue `- [[Alvo]]: por que se relaciona`. Em nota nova, o contexto é obrigatório.
+   - Toda nota nova entra em pelo menos um MOC de `30_MOCs/`.
+   - Nota nova não tem link pendente. Em nota antiga, o link pendente é tolerado e o `sb doctor` o avisa. Ao tocar a nota, crie o alvo com conteúdo real ou troque o link por texto. Não crie nota vazia.
+````
+
+##### `CLAUDE.md`: ponteiro do cabeçalho
+
+O cabeçalho do `CLAUDE.md` manda ler as regras de linkagem em `Agent-Instruction.md`. Depois do PR, a regra 7 as fixa. Troque a linha 12 por:
+
+````markdown
+Schema de frontmatter: `00_META/Frontmatter-Schema.md`. Regras de link: regra 7 abaixo. Guia para agentes de outros projetos: `00_META/Agent-Instruction.md`.
+````
+
+##### `00_META/Agent-Instruction.md`: seção de escrita e conectividade
+
+A regra "Linkagem Densa (Inline)" sai e cede à regra 7 do `CLAUDE.md`. Substitua a seção `## 🖇️ Padrões de Escrita e Conectividade` por:
+
+````markdown
+## 🖇️ Padrões de Escrita e Conectividade
+A regra 7 do `CLAUDE.md` fixa os links. Para manter o vault útil para estudo, você **deve** seguir estes padrões:
+1. **Linke só nota que existe.** `search_notes` sugere candidatos, mas só `read_note` prova que a nota existe. Se o alvo não existe, escreva o termo em texto simples. Nunca escreva `[[...]]` literal fora de bloco de código.
+2. **First Mention Rule**: Linke apenas a primeira ocorrência de cada termo por nota. Use `[[Nota|texto]]` quando o texto da frase difere do título.
+3. **Conexões com contexto**: Escreva cada item de `## Conexões` como `- [[Alvo]]: por que se relaciona`. Uma nota nova precisa de pelo menos 1 conexão com contexto e entra em um MOC de `30_MOCs/`.
+4. **Traceability**: Sempre verifique se o conceito que você está descrevendo já existe no vault e conecte-o.
+5. **Aliases**: `aliases` é opcional. Escreva `aliases: [Primeiro, Segundo]` em uma linha, com até 5 itens. `[[Alias]]` não resolve: o link usa o nome do arquivo.
+
+### Erros do `create_note`
+O erro volta como `{ code, message, details }`. Decida o próximo passo pelo `code`:
+
+| `code` | O que fazer |
+|---|---|
+| `invalid_links` | Corrija ou remova cada link de `details.items`. Siga o motivo. |
+| `invalid_connections` | Corrija cada item de `details.items`: formato, contexto ou mínimo de 1 conexão. |
+| `unresolved_links` | Para cada alvo de `details.targets`, use uma sugestão `link`, crie o alvo com conteúdo real ou troque o link por texto. Não crie nota vazia. |
+| `invalid_aliases` | Corrija o alias de `details.items`: formato, igual ao nome da nota ou colisão. |
+| `duplicate` | Leia as notas de `candidates`. Se a nota se justifica, repita com `new_because`. Para linkar um candidato, use o campo `link`. |
+````
+
+##### `00_META/Agent-Instruction.md`: link quebrado em duas linhas
+
+Fora dos tickets, a síntese achou um defeito. O texto do primeiro item da seção `## 🏛️ Estrutura do Vault para Agentes` quebra um link em duas linhas:
+
+````text
+(ver [[Skill - Sincronização de
+  Conhecimento Recursiva]]
+````
+
+O Obsidian não resolve um link que passa de uma linha, e o `sb doctor` não o vê. Junte o link numa linha só: `[[Skill - Sincronização de Conhecimento Recursiva]]`.
+
+##### `SKILL.md`: Behavior 2b
+
+Substitua a seção `### 2b` do `00_META/skills/second-brain-sync/SKILL.md` por:
+
+`````markdown
+### 2b — Ao final da SESSÃO: enfileirar candidatos com `--body-file -`
+
+Agentes de sessão **não editam** `20_Permanent_Notes/` diretamente e **não rodam** `sb sync` nem `vault_sync.py`.
+Uma exceção: o erro de digitação, só a pedido do usuário e com o diff mostrado antes (regra 1 do `CLAUDE.md`).
+A consolidação (`DROP / ABSORB / SUPERSEDE / CREATE`), a promoção de `confidence`, a Edição de manutenção de links e o backfill de `## Conexões` rodam de forma autônoma em segundo plano via `sb consolidate` + Jev + `llm-batch` + `vault_sync.py` e `sb garden`.
+Não corrija link nem `## Conexões` de nota antiga à mão.
+
+1. Se você aprendeu um padrão, decisão ou armadilha reutilizável, **primeiro** rode `sb search --json "<termos>"` para confirmar o que já existe no cofre.
+2. Escreva o corpo do candidato pela regra 7 do `CLAUDE.md`:
+   - Linke só nota que existe. Confirme cada alvo com `sb search --json`. Se o alvo não existe, escreva texto simples.
+   - Nunca escreva `[[...]]` literal fora de bloco de código.
+   - Escreva `## Conexões` com itens `- [[Alvo]]: por que se relaciona`. Inclua pelo menos 1 item com contexto.
+3. Enfileire o candidato com rascunho em stdin via `sb candidate add --body-file -`:
+   ```bash
+   sb candidate add \
+     --kind <trap|pattern|decision|concept> \
+     --title "<título conciso>" \
+     --summary "<resumo em uma frase>" \
+     --body-file - <<'EOF'
+   <corpo da nota; para trap/pattern inclua `## O que NÃO funcionou`>
+   EOF
+   ```
+4. Se a tarefa for de projeto registrado, atualize `sb projects update <slug> --proximo-passo "..."`.
+
+Nada mais é exigido na sessão: `sb consolidate` consome a fila em `queue.jsonl`, decide `drop`/`absorb`/`supersede`/`create`, e chama `vault_sync.py` com as travas determinísticas.
+`````
