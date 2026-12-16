@@ -81,3 +81,7 @@ Link `[[Alvo]]` cujo alvo não tem nota no vault. O `create_note` rejeita o link
 
 Item de `## Conexões` no molde `- [[Alvo]]: por que se relaciona`. O texto depois de `:` é o contexto da relação.
 
+## Alias
+
+Nome alternativo de uma nota, no campo `aliases` do frontmatter. O alias não resolve um link: `[[Alias]]` continua pendente. Ele serve ao autocompletar e à reescrita para `[[Stem|Alias]]`.
+
