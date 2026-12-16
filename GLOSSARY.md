@@ -72,3 +72,12 @@ Mudança no corpo ou no frontmatter de uma nota `active` que não altera nenhum 
 ## Atualização
 
 Seção `### [AAAA-MM-DD] Atualização` no fim de uma nota perene. Traz um fato novo e a fonte dele. Um fato novo nunca entra por Edição de manutenção.
+
+## Link pendente
+
+Link `[[Alvo]]` cujo alvo não tem nota no vault. O `create_note` rejeita o link pendente em nota nova. Em nota antiga, o `sb doctor` só o avisa.
+
+## Conexão
+
+Item de `## Conexões` no molde `- [[Alvo]]: por que se relaciona`. O texto depois de `:` é o contexto da relação.
+
