@@ -33,10 +33,11 @@ O mapa não implementa nada. O código da fase 3 fica para um PR à parte.
 - [Medir o CPU e o prazo da regeneração](tickets/06-research-cpu-e-prazo-da-regeneracao.md): resolvido. O prazo de 30 s do `waitUntil` cabe se cada chamada ao GitHub ficar abaixo de 600 ms. O CPU de 10 ms provavelmente não cabe: a regeneração completa de 370 KB mediu 15 a 22 ms em Node, e a leitura base64 atual (`getFile`) soma 28 a 30 ms.
 - [Como o bulk-sync e o --check reparam a deriva dos manifests](tickets/03-grilling-reparo-de-deriva.md): o Worker repara por `POST /repair/manifests` (`REPAIR_TOKEN`), a partir do catálogo do R2. O `bulk-sync --repair-manifests` dispara a rota. O tipo antigo vem de `R2.head`. O manifest exclui `00_Inbox/` e arquivo vazio. A CLI do Python perde o modo de escrita. O `sb garden` só reporta.
 - [Estratégia de leitura e commit da regeneração](tickets/05-grilling-estrategia-de-chamadas.md): o R2 fica fora dos 50. A regeneração lê os shards pelo `INDEX.md`, usa o payload do webhook e só tenta de novo se couber nos 50. Só REST. Limite de 8 arquivos por regeneração e 20 para o R2. O CPU vira caso de aceite no Workers real. O reparo roda por tipo.
+- [Ordem de entrega entre os repos e casos de aceite](tickets/04-grilling-ordem-de-entrega-e-aceite.md): três PRs de implementação em ordem: `brain-mcp` com deploy e aceite, depois o vault, depois o `router`. A regra 9 nova, o `index.md` como `superseded` e a aposentadoria do `atualizar_index.py` entram quando cada passo vira verdade. Onze casos de aceite entram na Fase 4 da spec.
 
 ## Not yet specified
 
-- Texto das mudanças de governança: `index.md` como `superseded`, aposentadoria do `atualizar_index.py` (fica em `~/projetos/llm/router`), regra 9 do `CLAUDE.md` do vault e `SKILL.md`. Depende da ordem de entrega.
+Nada. A frontier está vazia.
 
 ## Out of scope
 
