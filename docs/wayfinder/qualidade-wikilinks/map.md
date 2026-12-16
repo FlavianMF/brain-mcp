@@ -27,6 +27,9 @@ O mapa não implementa nada. O código e a edição do vault ficam para PRs à p
 
 <!-- uma linha por ticket fechado: nome com link e o gist da resposta -->
 
+- [O catálogo do brain-mcp expõe stems, títulos e aliases?](tickets/01-research-catalogo-expoe-stems.md): resolvido. O stem sai do `path`. O título difere do stem em 508 das 992 linhas. `aliases` não existe em nenhuma camada. Ler os 19 shards custa 15 a 18 `fetch` a mais. `R2.head` custa 0 `fetch` e até `L × P` chamadas internas. A busca só sugere, não prova existência.
+- [Texto original do kepano/obsidian-skills](tickets/07-research-kepano-obsidian-skills.md): resolvido, commit `43d0e1f`. Link de vault usa `[[wikilink]]`. "A bare `[[Alias]]` stays unresolved": o link resolve pelo nome do arquivo, e o texto de exibição vai em `[[Nota|Alias]]`. O `obsidian-cli` tem `backlinks`, `unresolved`, `orphans`, `links` e `deadends`, todos com o app aberto.
+
 ## Not yet specified
 
 - Texto da regra de escrita de link no Behavior 2b do `SKILL.md` e no `Agent-Instruction.md`. Depende do ticket 02.
