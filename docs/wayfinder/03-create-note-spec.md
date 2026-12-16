@@ -349,3 +349,105 @@ Resultado da hipótese (2026-12-16, versão `2977b883`, protótipo na branch `pr
 O custo fixo domina (HMAC, parse do payload, base64 e R2). Nenhuma troca de transporte chega a 10 ms.
 
 Decisão: a regeneração sai do Worker e roda num daemon Rust no Poco X3. O mapa fica em `docs/wayfinder/regeneracao-poco/map.md`.
+
+### Fase 6: qualidade dos wikilinks
+
+Esta fase entrega em cinco PRs, um no `brain-mcp` e quatro no vault, nesta ordem. Cada passo só entra quando o anterior é verdade.
+O mapa `qualidade-wikilinks/map.md` e os oito tickets em `qualidade-wikilinks/tickets/` guardam o raciocínio de cada decisão. Se esta seção divergir de um ticket, o ticket vence.
+A Fase 5 (regeneração no Poco X3) tem mapa próprio e não bloqueia esta fase.
+
+Status: especificada em 2026-12-16. Nenhum PR aberto.
+
+#### Problema medido (2026-12-16)
+
+- O `create_note` não valida nenhum `[[...]]` do corpo.
+- `20_Permanent_Notes/` tem 783 itens `- [[X]]` sem contexto em 601 notas. Só 8 itens têm contexto. O número 697 do mapa envelheceu.
+- Nenhuma nota usa `aliases:`. O vault tem 1041 notas e nenhum link quebrado real.
+- O `sb doctor` aponta 1 ERROR (`00_Inbox/inbox.md` sem frontmatter) e 1 `[[...]]` literal em `40_Projects/brain-mcp.md`. O ERROR faz o `sb garden` abortar.
+
+#### Ordem de entrega
+
+| # | Repo e PR | Conteúdo | Por que nesta posição |
+|---|---|---|---|
+| 1 | vault, PR 1 | Frontmatter em `00_Inbox/inbox.md` e o `[[...]]` literal de `40_Projects/brain-mcp.md`. | Sem isso, o `sb garden` aborta no ERROR do `sb doctor`. |
+| 2 | vault, PR 2 | As seis checagens novas do `sb doctor` e a linha `aliases` em `Frontmatter-Schema.md`. | Os ERROR novos só nascem verdes depois do PR 1. |
+| 3 | `brain-mcp`, PR | Validação do `create_note` e do `append_to_note`, e o campo `aliases`. | O servidor passa a recusar o link ruim antes da regra mandar. |
+| 4 | vault, PR 3 | Regras 1 e 7 do `CLAUDE.md`, `Agent-Instruction.md` e Behavior 2b do `SKILL.md`. | O texto só vale depois que o servidor recusa o link ruim. |
+| 5 | vault, PR 4 | O modo `--backfill-connections` do `sb garden`. Depois, os lotes como commits. | O backfill começa só com o `doctor` sem ERROR e a regra nova em vigor. |
+
+Total: 4 PRs no vault e 1 PR no `brain-mcp`. O `~/projetos/llm/router` não muda, porque o `llm-batch` já existe.
+
+#### Vault, PR 1: limpeza
+
+- Adicione frontmatter a `00_Inbox/inbox.md`, com `type: inbox`, o tipo que o `Frontmatter-Schema.md` fixa para `00_Inbox/`.
+- Troque o `[[...]]` literal de `40_Projects/brain-mcp.md` por texto em código inline.
+- O `capture_inbox` anexa ao fim do arquivo e não lê o topo. O frontmatter não o afeta.
+- Aceite: `sb doctor` sai com 0 ERROR.
+
+#### Vault, PR 2: checagens do `sb doctor`
+
+| Checagem | Severidade | Escopo |
+|---|---|---|
+| `literal-placeholder` | ERROR | Vault inteiro. |
+| `unresolved-link` | ERROR em nota criada há até 7 dias. WARN em nota mais velha. | Vault inteiro. A idade vem do campo `created`. |
+| `bare-connection` | WARN | Um achado por nota, com a contagem de itens sem contexto. Sem `--strict`. |
+| `orphan-note` | WARN | Vault inteiro, sem prazo de carência. |
+| `alias-collision` | ERROR | Vault inteiro. |
+| `alias-format` | WARN | Vault inteiro. |
+
+- O `unresolved-link` já existe como WARN em `sb.py`. A mudança é só a severidade por idade da nota.
+- O `bare-connection` e o `alias-*` usam as regras de `## Conexões` e de `aliases` da Parte B.
+- O `duplicate-title` continua WARN. O `alias-collision` não conta duas vezes os 3 pares de títulos repetidos.
+- O `sb status` não muda e o `status_alerts` não ganha tag nova. O aborto do `sb garden` em ERROR (`aborted-errors`) já serve de alerta.
+- Acrescente a linha `aliases` à tabela de `Frontmatter-Schema.md`. O teste de paridade do `brain-mcp` lê essa tabela.
+- Aceite: casos 7 a 10.
+
+#### `brain-mcp`, PR: validação e `aliases`
+
+- `src/create-note.ts`: os quatro códigos novos em `ErrorCode`, as checagens da Parte B na ordem fixada e o campo `link` em `duplicate.candidates`.
+- `CreateNoteDeps`: uma dependência nova para o `R2.head`. O `src/create-note-env.ts` a liga ao bucket.
+- `src/schema.ts`: `aliases` no `createNoteFrontmatter` e no `FIELD_ORDER`. O `noteFrontmatter` de nota existente já aceita o campo.
+- `append_to_note`: `invalid_links` e `unresolved_links` no `fact`.
+- `src/tools.ts`: as descrições de `create_note` e `append_to_note` listam os erros novos. A dica "Use [[links]] na primeira ocorrência" passa a dizer que o alvo precisa existir.
+- `AGENTS.md`: a linha de `create_note` cita a validação de links.
+- Testes: casos 1 a 6 e o teste de orçamento.
+- O PR não faz deploy.
+
+#### Deploy do Worker
+
+AVISO: `npx wrangler deploy` publica em produção. Peça confirmação antes. Sem confirmação, a produção continua na versão `99f35a1f`.
+
+- O deploy não espera o mapa `regeneracao-poco`. A produção roda a versão `99f35a1f` com 24 a 26 ms de CPU, por causa da regeneração.
+- A validação soma menos de 1 ms por chamada do `create_note`. O aceite mede só esse custo extra.
+- O deploy precisa estar feito antes de mesclar o PR 3 do vault. O `vault_rules` lê o `CLAUDE.md` do GitHub a cada chamada, então o texto novo vale para os agentes remotos assim que o PR entra.
+
+#### Vault, PR 3: governança
+
+Este PR aplica o texto da seção "Texto de governança" a três arquivos: `CLAUDE.md`, `00_META/Agent-Instruction.md` e `00_META/skills/second-brain-sync/SKILL.md`.
+Mescle depois do deploy do Worker.
+
+#### Vault, PR 4: modo de backfill
+
+O `sb garden --backfill-connections` é um modo novo do `sb garden`. Ele reaproveita `snapshot`, `--limit`, o dry run por padrão e o aborto em ERROR.
+
+- Cada execução edita no máximo 25 notas, cerca de 30 itens. A execução seguinte continua nas notas que ainda têm item sem contexto. Cerca de 24 lotes cobrem as 601 notas.
+- O `llm-batch` recebe só o corpo da nota de origem e o corpo da nota alvo. Ele usa o perfil `coder7b`, um job por vez.
+- A saída é uma frase no molde `- [[Alvo]]: por que se relaciona`, com no máximo 20 palavras, em STE-80. O texto não traz fato fora das duas notas.
+- O dry run grava um arquivo de diff por lote, com a linha antiga, a linha nova e o alvo. Ele não escreve nada no vault.
+- O `--apply` exige uma lista de notas aprovadas, por `--notes <lista>` ou por arquivo de revisão. Sem a lista, o backfill recusa.
+- A prova da Edição de manutenção vale: fora de `## Conexões`, o corpo sem a sintaxe de link fica idêntico ao original. Se a checagem falhar, o modo restaura o `snapshot` e não grava.
+- Se o LLM não acha contexto, o item continua sem contexto e entra numa lista de pendentes. O backfill nunca remove o link e nunca escreve contexto genérico.
+- O `bare-connection` continua WARN até o usuário tratar o pendente. Remover link é decisão do usuário, item a item.
+- Aceite: casos 11 e 12.
+
+#### Lotes do backfill
+
+Cada lote de 25 notas vira um commit na branch de trabalho do backfill, sem PR:
+
+1. Rode o dry run e revise o arquivo de diff do lote.
+2. Rode `sb garden --backfill-connections --apply --notes <lista aprovada>`.
+3. Confira que o `sb doctor` não tem ERROR novo.
+4. Faça 1 commit `chore(vault): backfill de conexões (lote N)`.
+
+O corpo do commit traz a contagem de `bare-connection` antes e depois, e a saída do `sb doctor`.
+O `verified` e o `provenance` não mudam. O registro vai no `log.md`: uma entrada `## [AAAA-MM-DD HH:MM] organizacao | Manutenção em <caminho>`, com a linha `- Manutenção: <classe>`.
