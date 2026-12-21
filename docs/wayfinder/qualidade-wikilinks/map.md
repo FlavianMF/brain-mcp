@@ -2,6 +2,7 @@
 label: wayfinder:map
 status: resolved
 created: 2026-12-16
+updated: 2026-12-21
 ---
 
 # Map: qualidade dos wikilinks e das notas ao longo do tempo
@@ -41,6 +42,19 @@ O mapa não implementa nada. O código e a edição do vault ficam para PRs à p
 <!-- vazio: o mapa não tem mais névoa nem ticket aberto -->
 
 - Feito em 2026-12-16: a Fase 6 e o texto de governança estão na Parte C de `../03-create-note-spec.md`. A seção "Pontos de atenção da síntese" lista 11 itens para o usuário confirmar. Validação de âncoras `[[Nota#Seção]]` fica adiada: nenhuma nota usa `#` hoje.
+
+## Implementação
+
+A spec está na Fase 6 de `../03-create-note-spec.md`. O vault recebe 4 PRs e o `brain-mcp` recebe 1.
+
+- Vault, PR 1 (limpeza do `inbox.md` e do `[[...]]` literal): mesclado em 2026-12-21, PR #2 do vault. O `sb doctor` saiu com 0 erros.
+- Vault, PR 2 (seis checagens do `sb doctor`, linha `aliases` no schema e arquivo de casos do parser): mesclado em 2026-12-21, PR #3 do vault. O arquivo é `00_META/skills/second-brain-sync/scripts/fixtures/connections_cases.json`.
+- `brain-mcp`, PR (validação de links e `aliases`): não iniciado. Copie o arquivo de casos do PR 2 do vault.
+- Vault, PR 3 (regras 1 e 7, `Agent-Instruction.md` e Behavior 2b): não iniciado. Mescle só depois do deploy do Worker.
+- Vault, PR 4 (modo `--backfill-connections` e os lotes): não iniciado.
+
+Medidas depois do PR 2: `bare-connection` em 605 notas e `orphan-note` em 44 notas. O `consolidate.py` ainda escreve itens `- [[stem]]` sem contexto, e o PR 4 trata disso.
+A suíte completa dos scripts do vault tem 6 falhas que já existiam: `test_patches`, `test_projects_bootstrap` (2), `test_projects_scan` (2) e a latência de `test_prompt_hint`.
 
 ## Out of scope
 
