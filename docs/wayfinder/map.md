@@ -30,7 +30,7 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 - Fase 1 da spec 03: feita em 2026-12-11. O schema `zod` está em `src/schema.ts`, com paridade contra `Frontmatter-Schema.md`. `traycer_task` entrou nos campos de projeto, porque a nota canônica o lista.
 
 - Fase 3 da spec 03: especificada em 2026-12-14. O mapa [`fase-3/map.md`](fase-3/map.md) está fechado e a spec 03 traz a seção reescrita. Falta implementar.
-- Fase 6 da spec 03 (qualidade dos wikilinks): em implementação desde 2026-12-21. Os PRs 1 e 2 do vault e o PR do `brain-mcp` entraram, com deploy da versão `c95e31b7`. Veja [`qualidade-wikilinks/map.md`](qualidade-wikilinks/map.md).
+- Fase 6 da spec 03 (qualidade dos wikilinks): em implementação desde 2026-12-21. Os PRs 1 e 2 do vault e o PR do `brain-mcp` entraram, com deploy da versão `c95e31b7`. O PR 3 do vault está commitado em branch, sem push. Veja [`qualidade-wikilinks/map.md`](qualidade-wikilinks/map.md).
 
 ## Not yet specified
 
