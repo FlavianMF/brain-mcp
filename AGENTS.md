@@ -20,7 +20,7 @@ O plano atual está em `docs/wayfinder/map.md` e `docs/wayfinder/03-create-note-
 
 - `src/index.ts`: entrada, OAuth e rotas. `src/tools.ts`: ferramentas MCP. `src/poppy.ts`: `/.well-known/poppy.json` (Poppy 0.3, para o Meta Muse).
 - `src/notifications.ts`: formato da linha de notificação (puro). `src/notification-ops.ts`: lógica das quatro ferramentas de notificação.
-- `src/create-note.ts`: núcleo do `create_note` (validação, travas, commit atômico). `src/create-note-env.ts`: liga o núcleo ao GitHub, ao AI Search e ao KV.
+- `src/create-note.ts`: núcleo do `create_note` (validação, travas, commit atômico, validação de links e `aliases`). `src/links.ts`: parser de links, de `## Conexões` e de aliases, e a resolução de alvos por `R2.head`. O `test/fixtures/connections_cases.json` é cópia do arquivo do vault: mude os dois juntos. `src/create-note-env.ts`: liga o núcleo ao GitHub, ao AI Search e ao KV.
 - `src/catalog.ts` (frontmatter plano, resumo, `customMetadata`), `src/manifest.ts` (shards de `by_type/` e `INDEX.md`), `src/secrets.ts` (varredura de segredo). O `scripts/bulk-sync.mjs` importa `src/catalog.ts` direto.
 - `src/regenerate.ts` (regeneração dos manifests no webhook, orçamento de 50 chamadas), `src/repair.ts` (rota `POST /repair/manifests`, `REPAIR_TOKEN`), `scripts/repair-client.mjs` (laço do `bulk-sync --repair-manifests`).
 - `src/vault.ts`: regras de caminho. `src/github.ts`: API do GitHub. `src/sync.ts`: webhook.

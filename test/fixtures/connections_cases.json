@@ -1,0 +1,19 @@
+{
+  "about": "Casos do parser de `## Conexões` (Fase 6). O sb.py (parse_connections) e o brain-mcp leem este arquivo. Veredito: ok, bare (sem contexto) ou format (item sem link). O alvo e o título do alvo são o mesmo texto. Contexto válido: pelo menos 3 palavras e uma palavra fora do título do alvo.",
+  "cases": [
+    {"line": "- [[Alpha]]", "target": "Alpha", "verdict": "bare"},
+    {"line": "- [[Alpha]]:", "target": "Alpha", "verdict": "bare"},
+    {"line": "- [[Alpha]]: a", "target": "Alpha", "verdict": "bare"},
+    {"line": "- [[Alpha]]: duas palavras", "target": "Alpha", "verdict": "bare"},
+    {"line": "- [[Alpha Beta]]: alpha beta alpha", "target": "Alpha Beta", "verdict": "bare"},
+    {"line": "- [[Alpha]] · [[Beta]]", "target": "Alpha", "verdict": "bare"},
+    {"line": "- [[Alpha]]: complementa a ideia central", "target": "Alpha", "verdict": "ok"},
+    {"line": "- [[Alpha]] — de onde vêm os critérios de aceite", "target": "Alpha", "verdict": "ok"},
+    {"line": "- [[Alpha]], paper 3 da tese.", "target": "Alpha", "verdict": "ok"},
+    {"line": "- [[Alpha|apelido]]: mostra a base teórica", "target": "Alpha", "verdict": "ok"},
+    {"line": "- [[Alpha#Seção]]: mostra a base teórica", "target": "Alpha", "verdict": "ok"},
+    {"line": "* [[Alpha]]: usa marcador de asterisco", "target": "Alpha", "verdict": "ok"},
+    {"line": "- texto sem link nenhum", "target": "", "verdict": "format"},
+    {"line": "- [[]]: algo qualquer aqui", "target": "", "verdict": "format"}
+  ]
+}

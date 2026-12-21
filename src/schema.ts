@@ -36,6 +36,7 @@ export const fieldShape = {
 	title: text,
 	type: z.enum(NOTE_TYPES),
 	tags: z.array(z.string()),
+	aliases: z.array(z.string()).optional(),
 	created: isoDate,
 	provenance: text.optional(),
 	project: text.optional(),

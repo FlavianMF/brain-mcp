@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type CreateNoteDeps, type CreateNoteInput, CreateNoteError, createNote, sanitizeTitle } from "../src/create-note";
+import { type CreateNoteDeps, type CreateNoteInput, CreateNoteError, checkFactLinks, createNote, sanitizeTitle } from "../src/create-note";
 import { RefMovedError, type TreeChange } from "../src/github";
+import { LINK_FOLDERS } from "../src/links";
 import { renderTable } from "../src/manifest";
 import { scanSecrets } from "../src/secrets";
 
@@ -28,6 +29,13 @@ class FakeVault {
 	/** Quantas vezes o commit falha com RefMovedError antes de aceitar. */
 	moved = 0;
 	headSeq = 1;
+	/** Caminhos que o espelho R2 ainda não recebeu, mas que o GitHub tem. */
+	r2Lag = new Set<string>();
+	existsCalls: string[] = [];
+	readCalls: string[] = [];
+	searchCalls = 0;
+	inFlight = 0;
+	maxInFlight = 0;
 
 	constructor() {
 		this.files.set("30_MOCs/Metodologia.md", "---\ntitle: Metodologia\ntype: moc\n---\n\n- [[Antiga]]\n");
@@ -44,7 +52,18 @@ class FakeVault {
 		return {
 			now: () => ({ iso: "2026-12-14", stamp: "2026-12-14 15:30" }),
 			head: async () => `head${this.headSeq}`,
-			read: async (path) => this.files.get(path) ?? null,
+			exists: async (path) => {
+				this.existsCalls.push(path);
+				this.inFlight++;
+				this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+				await Promise.resolve();
+				this.inFlight--;
+				return this.files.has(path) && !this.r2Lag.has(path);
+			},
+			read: async (path) => {
+				this.readCalls.push(path);
+				return this.files.get(path) ?? null;
+			},
 			listShards: async () => [...this.files.keys()].filter((p) => p.startsWith("00_META/manifests/by_type/")).map((p) => p.split("/").pop() as string),
 			commit: async (parent, changes, message) => {
 				if (this.moved > 0) {
@@ -61,6 +80,7 @@ class FakeVault {
 				return `commit${this.commits.length}`;
 			},
 			search: vi.fn(async () => {
+				this.searchCalls++;
 				if (this.searchFails) throw new Error("busca fora do ar");
 				return this.hits;
 			}),
@@ -71,11 +91,14 @@ class FakeVault {
 	}
 }
 
+const CONEXOES = "## Conexões\n\n- [[Antiga]]: substitui a versão antiga do padrão";
+const BODY = `Primeiro parágrafo da nota nova.\n\nSegundo.\n\n${CONEXOES}`;
+
 const input = (over: Partial<CreateNoteInput> = {}): CreateNoteInput => ({
 	folder: "20_Permanent_Notes",
 	title: "Nota Nova",
 	frontmatter: { type: "pattern", tags: ["a", "b"], provenance: "teste" },
-	body: "Primeiro parágrafo da nota nova.\n\nSegundo.",
+	body: BODY,
 	moc: "Metodologia",
 	...over,
 });
@@ -103,7 +126,7 @@ describe("createNote: caminho feliz", () => {
 
 		const note = v.files.get("20_Permanent_Notes/Nota Nova.md") ?? "";
 		expect(note).toBe(
-			"---\ntitle: Nota Nova\ntype: pattern\ntags: [a, b]\ncreated: 2026-12-14\nprovenance: teste\nconfidence: low\n---\n\nPrimeiro parágrafo da nota nova.\n\nSegundo.\n",
+			`---\ntitle: Nota Nova\ntype: pattern\ntags: [a, b]\ncreated: 2026-12-14\nprovenance: teste\nconfidence: low\n---\n\nPrimeiro parágrafo da nota nova.\n\nSegundo.\n\n${CONEXOES}\n`,
 		);
 		expect(v.files.get("30_MOCs/Metodologia.md")).toBe("---\ntitle: Metodologia\ntype: moc\n---\n\n- [[Antiga]]\n- [[Nota Nova]]\n");
 		expect(v.files.get("log.md")).toContain("## [2026-12-14 15:30] organizacao | Criação via MCP em 20_Permanent_Notes/Nota Nova.md");
@@ -123,7 +146,7 @@ describe("createNote: caminho feliz", () => {
 	});
 
 	it("cria um MOC sem pedir moc e sem editar outro MOC", async () => {
-		const out = await createNote(v.deps(), input({ folder: "30_MOCs", title: "Novo MOC", moc: undefined, frontmatter: { type: "moc", tags: ["moc"], provenance: "teste" } }));
+		const out = await createNote(v.deps(), input({ folder: "30_MOCs", title: "Novo MOC", moc: undefined, body: "Índice dos padrões.", frontmatter: { type: "moc", tags: ["moc"], provenance: "teste" } }));
 		expect(out.moc).toBeNull();
 		expect(v.commits[0].changes.some((c) => c.path === "30_MOCs/Metodologia.md")).toBe(false);
 	});
@@ -169,10 +192,10 @@ describe("createNote: erros", () => {
 	});
 
 	it("secret_detected não devolve o valor", async () => {
-		const e = await code(createNote(v.deps(), input({ body: "token ghp_" + "a".repeat(36) })));
+		const e = await code(createNote(v.deps(), input({ body: `${BODY}\n\ntoken ghp_` + "a".repeat(36) })));
 		expect(e.code).toBe("secret_detected");
 		expect(JSON.stringify(e.details)).not.toContain("ghp_");
-		expect(e.details).toMatchObject({ rule: "token do GitHub", where: "body", line: 1 });
+		expect(e.details).toMatchObject({ rule: "token do GitHub", where: "body", line: 9 });
 		expect(v.commits).toHaveLength(0);
 	});
 
@@ -182,7 +205,8 @@ describe("createNote: erros", () => {
 	});
 
 	it("exists nunca sobrescreve", async () => {
-		const e = await code(createNote(v.deps(), input({ title: "Antiga" })));
+		v.files.set("20_Permanent_Notes/Metodologia2.md", "---\ntitle: Metodologia2\ntype: pattern\n---\ncorpo\n");
+		const e = await code(createNote(v.deps(), input({ title: "Antiga", body: `Texto.\n\n## Conexões\n\n- [[Metodologia2]]: aponta para outro assunto qualquer` })));
 		expect(e.code).toBe("exists");
 		expect(v.commits).toHaveLength(0);
 	});
@@ -205,7 +229,7 @@ describe("createNote: duplicate", () => {
 
 	it("barra nota parecida e lista até 3 caminhos com score", async () => {
 		const e = await code(createNote(v.deps(), input()));
-		expect(e).toEqual({ code: "duplicate", details: { candidates: [{ path: "20_Permanent_Notes/Antiga.md", score: 0.91 }] } });
+		expect(e).toEqual({ code: "duplicate", details: { candidates: [{ path: "20_Permanent_Notes/Antiga.md", score: 0.91, link: "[[Antiga]]" }] } });
 	});
 
 	it("deixa passar com new_because e registra a justificativa no log", async () => {
@@ -231,7 +255,7 @@ describe("createNote: idempotência e concorrência", () => {
 
 	it("idempotency_conflict com conteúdo diferente", async () => {
 		await createNote(v.deps(), input({ idempotency_key: "k1" }));
-		const e = await code(createNote(v.deps(), input({ idempotency_key: "k1", body: "Outro corpo." })));
+		const e = await code(createNote(v.deps(), input({ idempotency_key: "k1", body: `${BODY}\n\nOutro corpo.` })));
 		expect(e).toEqual({ code: "idempotency_conflict", details: { path: "20_Permanent_Notes/Nota Nova.md" } });
 	});
 
@@ -240,6 +264,182 @@ describe("createNote: idempotência e concorrência", () => {
 		const out = await createNote(v.deps(), input());
 		expect(out.status).toBe("created");
 		expect(v.commits[0].parent).toBe("head3");
+	});
+});
+
+const withLinks = (n: number) => {
+	for (let i = 1; i <= n; i++) v.files.set(`20_Permanent_Notes/Alvo ${i}.md`, `---\ntitle: Alvo ${i}\ntype: pattern\n---\ncorpo\n`);
+	return Array.from({ length: n }, (_, i) => `- [[Alvo ${i + 1}]]: explica o ponto ${i + 1} da nota`).join("\n");
+};
+
+describe("createNote: links (Fase 6)", () => {
+	it("caso 1: recusa link quebrado com até 3 sugestões por alvo", async () => {
+		v.hits = [
+			{ key: "20_Permanent_Notes/Antiga.md", score: 0.7 },
+			{ key: "10_Literature_Notes/Fonte.md", score: 0.6 },
+			{ key: "20_Permanent_Notes/Outra.md", score: 0.5 },
+			{ key: "20_Permanent_Notes/Quarta.md", score: 0.4 },
+			{ key: "00_Inbox/inbox.md", score: 0.9 },
+		];
+		const e = await code(createNote(v.deps(), input({ body: `${BODY}\n- [[Fantasma]]: não existe em lugar nenhum` })));
+		expect(e.code).toBe("unresolved_links");
+		expect(e.details.targets).toEqual([
+			{
+				target: "Fantasma",
+				suggestions: [
+					{ path: "20_Permanent_Notes/Antiga.md", link: "[[Antiga]]", score: 0.7 },
+					{ path: "10_Literature_Notes/Fonte.md", link: "[[Fonte]]", score: 0.6 },
+					{ path: "20_Permanent_Notes/Outra.md", link: "[[Outra]]", score: 0.5 },
+				],
+			},
+		]);
+		expect(v.commits).toHaveLength(0);
+	});
+
+	it("aceita alvo que o GitHub tem e o espelho R2 ainda não recebeu", async () => {
+		v.r2Lag.add("20_Permanent_Notes/Antiga.md");
+		expect((await createNote(v.deps(), input())).status).toBe("created");
+		expect(v.readCalls).toContain("20_Permanent_Notes/Antiga.md");
+	});
+
+	it("o sexto miss vale como pendente, sem confirmação, e a busca para no terceiro alvo", async () => {
+		const links = Array.from({ length: 6 }, (_, i) => `- [[Fantasma ${i + 1}]]: alvo que não existe número ${i + 1}`).join("\n");
+		const e = await code(createNote(v.deps(), input({ body: `${BODY}\n${links}` })));
+		expect(e.details.targets.map((t: { target: string }) => t.target)).toHaveLength(6);
+		expect(v.searchCalls).toBe(3);
+		const confirmed = new Set(v.readCalls.filter((p) => p.includes("Fantasma")).map((p) => p.split("/")[1]));
+		expect(confirmed.size).toBe(5);
+	});
+
+	it("caso 2: recusa o `[[...]]` literal e as outras formas proibidas", async () => {
+		const bad = "[[...]] [[]] [[a/b]] [[a^b]] [[a:b]] [[Nota Nova]] [[#Seção]]";
+		const e = await code(createNote(v.deps(), input({ body: `${BODY}\n\n${bad}` })));
+		expect(e.code).toBe("invalid_links");
+		expect(e.details.items.map((i: { reason: string }) => i.reason)).toEqual(["literal", "vazio", "caminho", "caractere", "caractere", "auto-link", "auto-link"]);
+	});
+
+	it("deixa passar link em código e as formas com âncora e texto", async () => {
+		const body = `${BODY}\n\nExemplo: \`[[...]]\`.\n\n\`\`\`\n[[]]\n\`\`\`\n\nVeja [[Antiga#Seção]] e [[Antiga#^id]] e [[Antiga|a antiga]].`;
+		expect((await createNote(v.deps(), input({ body }))).status).toBe("created");
+	});
+
+	it("recusa mais de 40 alvos distintos (41 do corpo mais o `[[Antiga]]` das conexões)", async () => {
+		const links = Array.from({ length: 41 }, (_, i) => `[[X${i}]]`).join(" ");
+		const e = await code(createNote(v.deps(), input({ body: `${BODY}\n\n${links}` })));
+		expect(e.details.items).toContainEqual({ link: "42 alvos distintos", reason: "muitos_links" });
+	});
+});
+
+describe("createNote: conexões (Fase 6)", () => {
+	it("caso 3: recusa nota sem `## Conexões`", async () => {
+		const e = await code(createNote(v.deps(), input({ body: "Só um parágrafo." })));
+		expect(e).toEqual({ code: "invalid_connections", details: { items: [{ item: null, problem: "minimo" }] } });
+	});
+
+	it("recusa item sem contexto e item sem link", async () => {
+		const body = "Texto.\n\n## Conexões\n\n- [[Antiga]]\n- texto solto sem link";
+		const e = await code(createNote(v.deps(), input({ body })));
+		expect(e.code).toBe("invalid_connections");
+		expect(e.details.items).toEqual([
+			{ item: "[[Antiga]]", problem: "sem_contexto" },
+			{ item: "texto solto sem link", problem: "formato" },
+			{ item: null, problem: "minimo" },
+		]);
+	});
+
+	it("o link para o MOC não conta para o mínimo", async () => {
+		const body = "Texto.\n\n## Conexões\n\n- [[Metodologia]]: o mapa de conteúdo desta nota";
+		expect((await code(createNote(v.deps(), input({ body })))).details.items).toEqual([{ item: null, problem: "minimo" }]);
+	});
+
+	it("o MOC fica isento do mínimo, mas tem os links conferidos", async () => {
+		const mocInput = { folder: "30_MOCs", title: "Novo MOC", moc: undefined, frontmatter: { type: "moc", tags: ["moc"], provenance: "teste" } };
+		expect((await createNote(v.deps(), input({ ...mocInput, body: "Índice." }))).status).toBe("created");
+		const e = await code(createNote(v.deps(), input({ ...mocInput, title: "Outro MOC", body: "Índice: [[Fantasma]]." })));
+		expect(e.code).toBe("unresolved_links");
+	});
+});
+
+describe("createNote: aliases (Fase 6)", () => {
+	const fm = (aliases: unknown) => ({ type: "pattern", tags: ["a"], provenance: "teste", aliases });
+
+	it("grava os aliases numa linha só", async () => {
+		await createNote(v.deps(), input({ frontmatter: fm(["Primeiro", "Segundo Nome"]) }));
+		expect(v.files.get("20_Permanent_Notes/Nota Nova.md")).toContain("tags: [a]\naliases: [Primeiro, Segundo Nome]\ncreated:");
+	});
+
+	it.each([
+		["curto", ["a"], "tamanho"],
+		["com barra vertical", ["a|b"], "caractere"],
+		["com vírgula", ["a, b"], "caractere"],
+		["igual ao stem", ["nota nova"], "igual_ao_stem"],
+		["repetido", ["Abc", "ABC"], "repetido"],
+	])("invalid_aliases: %s", async (_name, aliases, reason) => {
+		const e = await code(createNote(v.deps(), input({ frontmatter: fm(aliases) })));
+		expect(e.code).toBe("invalid_aliases");
+		expect(e.details.items[0].reason).toBe(reason);
+	});
+
+	it("mais de 5 aliases", async () => {
+		const e = await code(createNote(v.deps(), input({ frontmatter: fm(["aa", "bb", "cc", "dd", "ee", "ff"]) })));
+		expect(e.code).toBe("invalid_aliases");
+	});
+
+	it("caso 4: recusa alias que colide com o stem de outro arquivo, antes de gastar busca", async () => {
+		const e = await code(createNote(v.deps(), input({ frontmatter: fm(["Antiga"]), body: `${BODY}\n- [[Fantasma]]: alvo que não existe` })));
+		expect(e).toEqual({ code: "invalid_aliases", details: { items: [{ alias: "Antiga", reason: "colisao", path: "20_Permanent_Notes/Antiga.md" }] } });
+		expect(v.searchCalls).toBe(0);
+	});
+});
+
+describe("createNote: replay e orçamento (Fase 6)", () => {
+	it("caso 5: o replay volta sem R2.head, sem leitura de link e sem busca", async () => {
+		await createNote(v.deps(), input({ idempotency_key: "k1" }));
+		v.existsCalls.length = 0;
+		v.readCalls.length = 0;
+		v.searchCalls = 0;
+		expect((await createNote(v.deps(), input({ idempotency_key: "k1" }))).status).toBe("replayed");
+		expect(v.existsCalls).toEqual([]);
+		expect(v.readCalls).toEqual([]);
+		expect(v.searchCalls).toBe(0);
+	});
+
+	/** Cria a mesma nota com `n` alvos e conta as chamadas de rede dos links. */
+	async function run(n: number, folder: "20_Permanent_Notes" | "30_MOCs") {
+		v = new FakeVault();
+		const links = withLinks(n);
+		const base = folder === "30_MOCs" ? { folder, moc: undefined, frontmatter: { type: "moc", tags: ["moc"], provenance: "teste" } } : {};
+		const body = folder === "30_MOCs" ? Array.from({ length: n }, (_, i) => `[[Alvo ${i + 1}]]`).join(" ") || "Índice." : `Texto.\n\n## Conexões\n\n${links}`;
+		await createNote(v.deps(), input({ ...base, body }));
+		return { reads: v.readCalls.length, heads: v.existsCalls.length, search: v.searchCalls, maxInFlight: v.maxInFlight };
+	}
+
+	it("orçamento: alvos que resolvem no R2 não somam leitura nem busca, e o R2.head fica em L × P", async () => {
+		const one = await run(1, "20_Permanent_Notes");
+		for (const L of [1, 35]) {
+			const many = await run(L, "20_Permanent_Notes");
+			expect(many.reads - one.reads).toBe(0);
+			expect(many.search - one.search).toBe(0);
+			expect(many.heads).toBeLessThanOrEqual(L * LINK_FOLDERS.length);
+		}
+		const none = await run(0, "30_MOCs");
+		const moc = await run(35, "30_MOCs");
+		expect(moc.reads - none.reads).toBe(0);
+	});
+
+	it("limita o R2.head a 4 ao mesmo tempo", async () => {
+		const many = await run(35, "20_Permanent_Notes");
+		expect(many.maxInFlight).toBeLessThanOrEqual(4);
+	});
+});
+
+describe("checkFactLinks (append_to_note)", () => {
+	it("recusa forma proibida e alvo quebrado, e aceita alvo existente", async () => {
+		const deps = v.deps();
+		await expect(checkFactLinks(deps, "Veja [[Antiga]] e [[#x]].", "20_Permanent_Notes/Outra.md")).rejects.toMatchObject({ code: "invalid_links" });
+		await expect(checkFactLinks(deps, "Veja [[Fantasma]].", "20_Permanent_Notes/Outra.md")).rejects.toMatchObject({ code: "unresolved_links" });
+		await expect(checkFactLinks(deps, "Veja [[Antiga]] sem conexões.", "20_Permanent_Notes/Outra.md")).resolves.toBeUndefined();
+		await expect(checkFactLinks(deps, "Veja [[Outra]].", "20_Permanent_Notes/Outra.md")).rejects.toMatchObject({ code: "invalid_links" });
 	});
 });
 

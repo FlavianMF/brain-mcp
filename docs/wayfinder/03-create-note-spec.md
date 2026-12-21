@@ -98,7 +98,7 @@ O erro é um objeto `{ code, message, details }`. O agente decide o próximo pas
 | `unresolved_links` (Fase 6) | alvo de link sem nota no vault | `details.targets`: por alvo, até 3 sugestões `{ path, link: "[[Stem]]", score }` |
 | `invalid_aliases` (Fase 6) | alias com formato errado, igual ao stem da própria nota ou em colisão com um stem | `details.items`: o alias com o motivo |
 
-Os quatro códigos da Fase 6 ainda não existem no código. A seção "Validação de links e aliases" fixa o contrato.
+Os quatro códigos da Fase 6 existem no código desde 2026-12-21 (`feat/validacao-wikilinks`, sem deploy). A seção "Validação de links e aliases" fixa o contrato.
 
 ### Regras do frontmatter
 
@@ -134,7 +134,7 @@ A linha do `log.md` segue a regra 8 do vault:
 
 ### Validação de links e aliases (Fase 6)
 
-Status: contrato decidido em 2026-12-16 e ainda não implementado. O raciocínio está em `qualidade-wikilinks/tickets/03-grilling-validacao-no-create-note.md` e `04-grilling-aliases.md`.
+Status: contrato decidido em 2026-12-16 e implementado em 2026-12-21 no PR `feat/validacao-wikilinks` (sem deploy). O raciocínio está em `qualidade-wikilinks/tickets/03-grilling-validacao-no-create-note.md` e `04-grilling-aliases.md`.
 O `create_note` valida os links do corpo, `## Conexões` e os `aliases`. O `append_to_note` valida só os links do `fact`.
 
 #### Resolução do alvo
@@ -181,6 +181,17 @@ O Worker aceita `[[Nota#Seção]]`, `[[Nota#^id]]` e `[[Nota|texto]]`. Ele valid
 4. Por último, a trava `duplicate`.
 
 No passo 3, o Worker chama `deps.search` uma vez por alvo quebrado, no máximo 3 alvos por chamada.
+
+#### Escolhas da implementação
+
+O ponto de atenção 7 ficou assim no código (`src/links.ts`):
+
+- O sexto miss e os seguintes valem como pendentes, sem confirmação no GitHub. A busca sugere só para os 3 primeiros alvos quebrados, e `details.targets` lista todos.
+- A colisão de `invalid_aliases` volta antes de `unresolved_links`, porque não gasta busca.
+- A confirmação no GitHub lê o alvo só nas 4 pastas de `create_note`. O `R2.head` testa 7 pastas (as 4 mais `00_META`, `00_Inbox` e a raiz), logo `P = 7`.
+- O mínimo de conexões exclui a própria nota e o `moc` informado. Um link para outro MOC conta, porque o `checkInput` não usa rede.
+- Anexo (`![[foto.png]]`, `.pdf`, `.canvas`) não passa pela resolução, porque `90_Assets/` fica fora do R2.
+- O alvo resolve com a caixa exata do nome. O `sb doctor` compara sem caixa e sem acento.
 
 #### `append_to_note`
 
