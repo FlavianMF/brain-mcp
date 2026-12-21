@@ -11,6 +11,7 @@ export function createNoteDeps(env: Env): CreateNoteDeps {
 	return {
 		now: () => nowParts(env.TIMEZONE),
 		head: () => getHeadCommit(env),
+		exists: async (path) => (await env.VAULT_R2.head(path)) !== null,
 		read: async (path, ref) => (await getFile(env, path, ref))?.text ?? null,
 		listShards: (ref) => listDir(env, BY_TYPE_DIR, ref),
 		commit: (parent, changes, message) => commitFiles(env, parent, changes, message),

@@ -3,7 +3,7 @@
 // Exceção estreita: as ferramentas de notificação editam só linhas de 00_Inbox/notificacoes.md.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { CREATE_FOLDERS, CreateNoteError, createNote } from "./create-note";
+import { CREATE_FOLDERS, CreateNoteError, checkFactLinks, createNote } from "./create-note";
 import { createNoteDeps } from "./create-note-env";
 import { appendToFile, getFile } from "./github";
 import {
@@ -152,7 +152,7 @@ export function registerVaultTools(server: McpServer, env: Env) {
 		"append_to_note",
 		{
 			description:
-				"Anexa ao FIM de uma nota existente uma seção '### [AAAA-MM-DD] Atualização' com o fato novo e a fonte. Não edita nem remove nada do texto existente. Se o fato contradiz a nota, NÃO use esta ferramenta: registre no inbox para tratamento de conflito.",
+				"Anexa ao FIM de uma nota existente uma seção '### [AAAA-MM-DD] Atualização' com o fato novo e a fonte. Não edita nem remove nada do texto existente. Se o fato contradiz a nota, NÃO use esta ferramenta: registre no inbox para tratamento de conflito. Todo [[link]] do fato precisa apontar para uma nota existente. Erros de link voltam como { code, message, details }: invalid_links (forma proibida) e unresolved_links (alvo sem nota, com sugestões).",
 			inputSchema: z.object({
 				path: z.string().describe("Caminho de uma nota existente em 20_Permanent_Notes/, 10_Literature_Notes/, 30_MOCs/ ou 40_Projects/."),
 				fact: z.string().min(5).max(6000).describe("O fato novo, em Markdown."),
@@ -168,6 +168,12 @@ export function registerVaultTools(server: McpServer, env: Env) {
 			}
 			if (!APPENDABLE_PREFIXES.some((x) => p.startsWith(x))) {
 				return fail(`Escrita não permitida fora de: ${APPENDABLE_PREFIXES.join(", ")}`);
+			}
+			try {
+				await checkFactLinks(createNoteDeps(env), fact, p);
+			} catch (e) {
+				if (e instanceof CreateNoteError) return fail(JSON.stringify({ code: e.code, message: e.message, details: e.details }, null, 2));
+				throw e;
 			}
 			const t = nowParts(env.TIMEZONE);
 			const block = `\n### [${t.iso}] Atualização\n\n${fact.trim()}\n\nFonte: ${source.trim()}\n`;
@@ -191,14 +197,14 @@ export function registerVaultTools(server: McpServer, env: Env) {
 		"create_note",
 		{
 			description:
-				"Cria uma nota nova no vault, com commit atômico: a nota, a linha no MOC, o log.md e o manifest. Nunca sobrescreve. Chame vault_rules antes e leia a seção de frontmatter. Nota nova nasce com confidence low e provenance obrigatória. Erros voltam como { code, message, details }: use o code para decidir o próximo passo (duplicate: leia as notas citadas e, se a nova se justifica, repita com new_because).",
+				"Cria uma nota nova no vault, com commit atômico: a nota, a linha no MOC, o log.md e o manifest. Nunca sobrescreve. Chame vault_rules antes e leia a seção de frontmatter. Nota nova nasce com confidence low e provenance obrigatória. Erros voltam como { code, message, details }: use o code para decidir o próximo passo (duplicate: leia as notas citadas e, se a nova se justifica, repita com new_because). Erros de link: invalid_links (forma proibida), invalid_connections (## Conexões sem item no molde '- [[Alvo]]: por que se relaciona' com contexto de 3 palavras ou mais), unresolved_links (alvo sem nota: crie o alvo antes, use uma das sugestões de details.targets ou troque o link por texto) e invalid_aliases (formato ou colisão de aliases).",
 			inputSchema: z.object({
 				folder: z.enum(CREATE_FOLDERS).describe("Pasta de destino. Nunca 00_Inbox."),
 				title: z.string().describe("Título da nota. Vira o nome do arquivo, sem / \\ : * ? \" < > | # ^ [ ]."),
 				frontmatter: z
 					.record(z.string(), z.unknown())
-					.describe("Campos do Frontmatter-Schema: type, tags e provenance são obrigatórios. confidence só aceita low."),
-				body: z.string().describe("Corpo em Markdown, sem frontmatter, até 20000 caracteres. Use [[links]] na primeira ocorrência."),
+					.describe("Campos do Frontmatter-Schema: type, tags e provenance são obrigatórios. confidence só aceita low. aliases é opcional: lista de até 5 nomes, de 2 a 80 caracteres."),
+				body: z.string().describe("Corpo em Markdown, sem frontmatter, até 20000 caracteres. Use [[Título]] na primeira ocorrência: o alvo precisa existir. Notas em 10_Literature_Notes, 20_Permanent_Notes e 40_Projects precisam de uma seção '## Conexões' com itens '- [[Alvo]]: por que se relaciona'."),
 				moc: z.string().optional().describe("Título de um MOC em 30_MOCs/. Obrigatório, exceto com folder 30_MOCs."),
 				idempotency_key: z.string().optional().describe("Repetir a chamada com a mesma chave e o mesmo conteúdo devolve 'replayed' sem commit."),
 				new_because: z.string().optional().describe("Por que a nota é nova, quando a trava duplicate disparar."),
