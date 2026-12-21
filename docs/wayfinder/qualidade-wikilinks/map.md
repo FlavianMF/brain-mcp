@@ -49,8 +49,8 @@ A spec está na Fase 6 de `../03-create-note-spec.md`. O vault recebe 4 PRs e o 
 
 - Vault, PR 1 (limpeza do `inbox.md` e do `[[...]]` literal): mesclado em 2026-12-21, PR #2 do vault. O `sb doctor` saiu com 0 erros.
 - Vault, PR 2 (seis checagens do `sb doctor`, linha `aliases` no schema e arquivo de casos do parser): mesclado em 2026-12-21, PR #3 do vault. O arquivo é `00_META/skills/second-brain-sync/scripts/fixtures/connections_cases.json`.
-- `brain-mcp`, PR (validação de links e `aliases`): não iniciado. Copie o arquivo de casos do PR 2 do vault.
-- Vault, PR 3 (regras 1 e 7, `Agent-Instruction.md` e Behavior 2b): não iniciado. Mescle só depois do deploy do Worker.
+- `brain-mcp`, PR (validação de links e `aliases`): mesclado em 2026-12-21, PR #18. Deploy feito em 2026-12-21, versão `c95e31b7`. Falta o aceite real contra a produção (casos 1 a 6 e a medida de CPU).
+- Vault, PR 3 (regras 1 e 7, `Agent-Instruction.md` e Behavior 2b): não iniciado. O deploy do Worker já saiu, então o PR pode entrar.
 - Vault, PR 4 (modo `--backfill-connections` e os lotes): não iniciado.
 
 Medidas depois do PR 2: `bare-connection` em 605 notas e `orphan-note` em 44 notas. O `consolidate.py` ainda escreve itens `- [[stem]]` sem contexto, e o PR 4 trata disso.

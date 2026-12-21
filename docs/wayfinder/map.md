@@ -20,7 +20,6 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 
 ## Decisions so far
 
-- [Publicar poppy.json para o Meta Muse aceitar o brain-mcp](tickets/01-poppy-json-para-meta-muse.md): parcial. O Muse ainda não conecta. O estudo do proxy está em `02-estudo-proxy-muse.md`.
 - [Consolidar os índices do second brain e definir o create_note](tickets/02-consolidacao-indices.md): catálogo no `customMetadata` do R2, manifests gerados só pelo Worker, `index.md` aposentado, `create_note` com commit atômico e plano em 5 fases.
 
 - [Localizar o arquivo da migração Notion](tickets/03-task-localizar-arquivo-migracao.md): resolvido. O arquivo está em `docs/assets/`.
@@ -31,7 +30,7 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 - Fase 1 da spec 03: feita em 2026-12-11. O schema `zod` está em `src/schema.ts`, com paridade contra `Frontmatter-Schema.md`. `traycer_task` entrou nos campos de projeto, porque a nota canônica o lista.
 
 - Fase 3 da spec 03: especificada em 2026-12-14. O mapa [`fase-3/map.md`](fase-3/map.md) está fechado e a spec 03 traz a seção reescrita. Falta implementar.
-- Fase 6 da spec 03 (qualidade dos wikilinks): em implementação desde 2026-12-21. Os PRs 1 e 2 do vault entraram. Veja [`qualidade-wikilinks/map.md`](qualidade-wikilinks/map.md).
+- Fase 6 da spec 03 (qualidade dos wikilinks): em implementação desde 2026-12-21. Os PRs 1 e 2 do vault e o PR do `brain-mcp` entraram, com deploy da versão `c95e31b7`. Veja [`qualidade-wikilinks/map.md`](qualidade-wikilinks/map.md).
 
 ## Not yet specified
 
@@ -43,5 +42,6 @@ Uma spec pronta para implementar (`03-create-note-spec.md`): o `create_note` com
 
 ## Out of scope
 
+- Meta Muse com o brain-mcp: o ticket [Publicar poppy.json para o Meta Muse aceitar o brain-mcp](tickets/01-poppy-json-para-meta-muse.md) fechou em 2026-12-21. O Browser Integrity Check da zona `workers.dev` dá `403`, e a saída exige domínio próprio, além do destino do mapa.
 - Automação de manutenção no Poco X3 NFC: vai para o projeto `telefone-vps` (Q20, Q29).
 - LLM dentro do Worker (Q19).
