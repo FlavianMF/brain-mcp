@@ -367,7 +367,7 @@ Esta fase entrega em cinco PRs, um no `brain-mcp` e quatro no vault, nesta ordem
 O mapa `qualidade-wikilinks/map.md` e os oito tickets em `qualidade-wikilinks/tickets/` guardam o raciocínio de cada decisão. Se esta seção divergir de um ticket, o ticket vence.
 A Fase 5 (regeneração no Poco X3) tem mapa próprio e não bloqueia esta fase.
 
-Status: especificada em 2026-12-16. Nenhum PR aberto.
+Status: em implementação. Os dois primeiros PRs do vault entraram em 2026-12-21 (#2 e #3). Faltam o PR do `brain-mcp` e os PRs 3 e 4 do vault.
 
 #### Problema medido (2026-12-16)
 

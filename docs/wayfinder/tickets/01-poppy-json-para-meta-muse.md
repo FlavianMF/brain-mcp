@@ -2,7 +2,7 @@
 title: Publicar poppy.json para o Meta Muse aceitar o brain-mcp
 type: task
 mode: HITL
-status: partial
+status: closed
 assignee: unassigned
 blocked_by: []
 ---
@@ -69,3 +69,8 @@ Commit `7db964d`. Deploy `56cfbe9c-3e4b-4795-9024-c23e2cf74dda` (descoberta de i
 - Reproduzido com `curl`: `Python-urllib/3.11` e `libwww-perl/6.0` recebem `403`. `python-requests`, `node`, `undici`, `axios` e `curl` recebem `401` do Worker.
 - A zona `workers.dev` pertence à Cloudflare. O dono do Worker não desliga o Browser Integrity Check nela.
 - Saída: domínio próprio numa zona da conta, com o Browser Integrity Check desligado ou uma regra WAF de exceção. Depois troque `MCP_RESOURCE`, o callback do GitHub OAuth e o webhook.
+
+
+## Fechamento (2026-12-21)
+
+O ticket sai da rota. O Muse depende de um domínio próprio, e isso fica além do destino do mapa (a spec 03). O `poppy.json` e o fluxo OAuth já funcionam. A causa do `403` fica registrada acima.
